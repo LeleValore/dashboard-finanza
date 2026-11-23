@@ -27,6 +27,7 @@ import sys
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import feedparser
 import requests
@@ -160,6 +161,7 @@ NEWS_FEEDS = {
 # riusare score_news_item / dedup_news / render_news_item senza modifiche.
 SCRAPED_NEWS_CATEGORY = "Calendario Economico"
 MYFXBOOK_CALENDAR_URL = "https://www.myfxbook.com/forex-economic-calendar"
+FOREXFACTORY_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 SCRAPING_LIMIT = 8
 
 # NUOVO: header "da browser" usati per lo scraping mirato (Myfxbook,
@@ -255,6 +257,7 @@ OUTPUT_FILE = BASE_DIR / "output" / "report.html"
 # privato dei dati (vedi pages.yml), in locale di default è la cartella del progetto.
 DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR)
 DAYS_DIR = DATA_DIR / "days"
+CALENDAR_DIR = DATA_DIR / "calendar"
 
 # NUOVO: se impostata (variabile d'ambiente SITE_PASSWORD), il contenuto del
 # report viene cifrato (AES-GCM, chiave derivata via PBKDF2) e mostrato solo a
@@ -392,8 +395,55 @@ def fetch_myfxbook_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
         return []
 
 
+def fetch_forexfactory_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
+    """Calendario della settimana dal file JSON pubblico di Forex Factory.
+
+    A differenza di Myfxbook risponde anche dai server di GitHub e riporta
+    previsione e dato precedente. Tiene solo gli eventi ad alto impatto da
+    oggi in avanti e salva la settimana intera nello storico privato, così in
+    seguito si sa quali giorni avevano dati macro importanti.
+    """
+    try:
+        response = requests.get(FOREXFACTORY_CALENDAR_URL, headers=SCRAPING_HEADERS, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        events = response.json()
+    except Exception as exc:
+        print(f"⚠️  Forex Factory non raggiungibile ({exc}), salto")
+        return []
+
+    today = datetime.date.today()
+    CALENDAR_DIR.mkdir(parents=True, exist_ok=True)
+    (CALENDAR_DIR / f"{today.isoformat()}.json").write_text(json.dumps(events, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    rome = ZoneInfo("Europe/Rome")
+    results = []
+    for event in events:
+        if event.get("impact") != "High":
+            continue
+        try:
+            when = datetime.datetime.fromisoformat(event["date"]).astimezone(rome)
+        except (KeyError, ValueError):
+            continue
+        if when.date() < today:
+            continue
+        details = [f"previsto {event['forecast']}" if event.get("forecast") else "",
+                   f"precedente {event['previous']}" if event.get("previous") else ""]
+        details = ", ".join(d for d in details if d)
+        results.append({
+            "source": "Forex Factory - Calendario economico",
+            "title": f"{when:%d/%m %H:%M} {event.get('country', '')}: {event.get('title', '')}"
+                     + (f" ({details})" if details else "") + " — impatto alto",
+            "link": "https://www.forexfactory.com/calendar",
+            "published": when.isoformat(),
+            "force_priority": True,
+            "_when": when,
+        })
+    results.sort(key=lambda item: item.pop("_when"))
+    return results[:limit]
+
+
 def fetch_scraped_news() -> list[dict]:
-    return fetch_myfxbook_calendar()
+    return fetch_forexfactory_calendar() or fetch_myfxbook_calendar()
 
 
 # ----------------------------------------------------------------------
@@ -871,7 +921,7 @@ def render_paper_section(summary: dict | None) -> str:
     return f"""
     <section>
       <h2>🧪 Portafoglio virtuale</h2>
-      <p class="search-hint">Simulazione con denaro fittizio dal {html.escape(summary['started'])}: nessun ordine reale. Commissioni simulate finora: {summary['commissions']:.2f} €. Tasse non incluse.</p>
+      <p class="search-hint">Simulazione con denaro fittizio dal {html.escape(summary['started'])}: nessun ordine reale. Finora commissioni {summary['commissions']:.2f} €, tasse e bollo {summary['taxes']:.2f} €, perdite da recuperare (zainetto) {summary['tax_losses']:.2f} €.</p>
       <div class="grid">
         <div class="card"><div class="card-name">Valore</div><div class="card-price">{summary['value']:.2f} €</div><div class="card-change">{gain * 100:+.2f}%</div></div>
         <div class="card"><div class="card-name">Azionario globale (confronto)</div><div class="card-price">{summary['benchmark']:.2f} €</div><div class="card-change">{benchmark_gain * 100:+.2f}%</div></div>
@@ -1462,7 +1512,7 @@ def main():
     for category, items in news_raw.items():
         print(f"      {category}: {len(items)} notizie")
 
-    print("[3/11] Calendario economico (Myfxbook, solo impatto alto)...")
+    print("[3/11] Calendario economico (Forex Factory, riserva Myfxbook; solo impatto alto)...")
     scraped_items = fetch_scraped_news()
     if scraped_items:
         news_raw.setdefault(SCRAPED_NEWS_CATEGORY, []).extend(scraped_items)

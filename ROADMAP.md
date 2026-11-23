@@ -42,13 +42,13 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 0.6 Selezione aziende per tema con archivio giornaliero
 - [x] 0.7 Portafoglio virtuale da 1.000 € attivo
 
-## Fase 1: Regole e profilo
+## Fase 1: Regole e profilo ✅
 
 - [x] 1.1 Profilo di rischio in un unico file di configurazione
 - [x] 1.2 Calcolo automatico della dimensione di ogni operazione
 - [x] 1.3 Avvisi al raggiungimento della perdita giornaliera, settimanale e mensile massima
-- [ ] 1.4 Tasse italiane e commissioni reali nel backtest e nel portafoglio virtuale
-- [ ] 1.5 Ripristino del calendario economico con una fonte accessibile
+- [x] 1.4 Tasse italiane e commissioni nel backtest e nel portafoglio virtuale (commissione fissa di 1 € finché non scegli il broker)
+- [x] 1.5 Ripristino del calendario economico con una fonte accessibile (Forex Factory, riserva Myfxbook)
 - [x] 1.6 Stato del sistema nel report: ogni fonte con il suo esito
 - [x] 1.7 Semaforo da terminale per valutare un'operazione
 

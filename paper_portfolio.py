@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Portafoglio virtuale da 1.000 € che applica ogni giorno le regole del backtest con
-prezzi veri e commissioni simulate, senza toccare denaro reale. Lo stato resta in
+prezzi veri, commissioni e tasse italiane simulate (vedi tax_rules.py), senza toccare
+denaro reale. Lo stato resta in
 paper/: portfolio.json (posizioni), trades.csv (operazioni), history.csv (valore).
 
 Regole: nucleo 70% e crescita 20% si rivedono una volta al mese, BTC 10% una volta a
@@ -23,12 +24,14 @@ import pandas as pd
 import yfinance as yf
 
 import market_history
+import tax_rules
 from risk_rules import HISTORY_FILE, PROFILE
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
 PAPER_DIR = DATA_DIR / "paper"
 STATE_FILE = PAPER_DIR / "portfolio.json"
 TRADES_FILE = PAPER_DIR / "trades.csv"
+TRADE_FIELDS = ["date", "ticker", "side", "amount_eur", "price_eur", "commission_eur", "tax_eur", "reason"]
 
 STARTING_CAPITAL = float(PROFILE["starting_capital_eur"])
 COMMISSION_EUR = PROFILE["costs"]["commission_eur"]
@@ -97,7 +100,41 @@ def _load_state() -> dict:
         "last_monthly": None,
         "last_weekly": None,
         "commissions": 0.0,
+        "basis": {},
+        "tax_losses": [],
+        "taxes": 0.0,
+        "stamp_duty": 0.0,
     }
+
+
+def _add_tax_fields(state: dict) -> None:
+    """Gli stati creati prima delle tasse non hanno i prezzi di carico: si ricostruiscono
+    rileggendo le operazioni, e lo stesso file riceve la colonna tax_eur."""
+    if "basis" in state:
+        return
+    state.update(basis={}, tax_losses=[], taxes=0.0, stamp_duty=0.0)
+    if not TRADES_FILE.exists():
+        return
+    with TRADES_FILE.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    units, ledger = {}, tax_rules.TaxLedger(state["tax_losses"])
+    for row in rows:
+        ticker, amount, price = row["ticker"], float(row["amount_eur"]), float(row["price_eur"])
+        if row["side"] == "buy":
+            units[ticker] = units.get(ticker, 0.0) + amount / price
+            state["basis"][ticker] = state["basis"].get(ticker, 0.0) + amount
+        else:
+            share = min(amount / price / units[ticker], 1.0)
+            ledger.realize(ticker, amount - state["basis"][ticker] * share, int(row["date"][:4]))
+            state["basis"][ticker] *= 1 - share
+            units[ticker] -= amount / price
+        row.setdefault("tax_eur", "0")
+    state["tax_losses"] = ledger.losses
+    state["basis"] = {t: b for t, b in state["basis"].items() if t in state["positions"]}
+    with TRADES_FILE.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=TRADE_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def _portfolio_value(state: dict, prices: dict[str, float]) -> float:
@@ -109,25 +146,38 @@ def _commission(ticker: str, amount: float) -> float:
 
 
 def _trade(state: dict, ticker: str, amount: float, price: float, today: str, reason: str) -> None:
-    """Esegue una compravendita di amount euro (negativo per vendere) e la registra."""
+    """Esegue una compravendita di amount euro (negativo per vendere) e la registra.
+    Su una vendita trattiene la tassa sulla plusvalenza, come farebbe la banca."""
     commission = _commission(ticker, amount)
+    tax = 0.0
     if amount > 0:
         amount = min(amount, state["cash"] - commission)
         if amount <= 0:
             return
+        state["basis"][ticker] = state["basis"].get(ticker, 0.0) + amount
+    else:
+        held = state["positions"][ticker] * price
+        share = min(-amount / held, 1.0)
+        basis = state["basis"].get(ticker, 0.0)
+        ledger = tax_rules.TaxLedger(state["tax_losses"])
+        tax = ledger.realize(ticker, -amount - commission - basis * share, int(today[:4]))
+        state["tax_losses"] = ledger.losses
+        state["basis"][ticker] = basis * (1 - share)
     units = amount / price
     state["positions"][ticker] = state["positions"].get(ticker, 0.0) + units
     if state["positions"][ticker] <= 1e-9:
         del state["positions"][ticker]
-    state["cash"] -= amount + commission
+        state["basis"].pop(ticker, None)
+    state["cash"] -= amount + commission + tax
     state["commissions"] += commission
+    state["taxes"] += tax
     new_file = not TRADES_FILE.exists()
     with TRADES_FILE.open("a", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         if new_file:
-            writer.writerow(["date", "ticker", "side", "amount_eur", "price_eur", "commission_eur", "reason"])
+            writer.writerow(TRADE_FIELDS)
         writer.writerow([today, ticker, "buy" if amount > 0 else "sell", round(abs(amount), 2),
-                         round(price, 4), round(commission, 2), reason])
+                         round(price, 4), round(commission, 2), round(tax, 2), reason])
 
 
 def _apply_targets(state: dict, targets: dict[str, float], managed: set[str], prices: dict[str, float],
@@ -163,6 +213,7 @@ def update_portfolio(screened: list[dict]) -> dict | None:
     """Aggiornamento giornaliero. Rilanciarlo nello stesso giorno non ripete le operazioni."""
     PAPER_DIR.mkdir(parents=True, exist_ok=True)
     state = _load_state()
+    _add_tax_fields(state)
     today = datetime.date.today()
     month, week = today.strftime("%Y-%m"), today.strftime("%G-W%V")
 
@@ -179,6 +230,9 @@ def update_portfolio(screened: list[dict]) -> dict | None:
         state["benchmark_units"] = STARTING_CAPITAL / prices[BENCHMARK]
 
     if state["last_monthly"] != month and screened:
+        stamp = _portfolio_value(state, prices) * tax_rules.STAMP_DUTY / 12
+        state["cash"] -= stamp
+        state["stamp_duty"] += stamp
         growth = _select_growth(state, screened)
         previous_growth = set(state.get("growth", []))
         targets = {t: w * CORE_WEIGHT for t, w in CORE_POSITIONS.items()}
@@ -226,6 +280,8 @@ def _summary(state: dict, prices: dict[str, float], value: float, benchmark: flo
         "benchmark": benchmark,
         "cash": state["cash"],
         "commissions": state["commissions"],
+        "taxes": state["taxes"] + state["stamp_duty"],
+        "tax_losses": sum(amount for _, amount in state["tax_losses"]),
         "positions": sorted(positions, key=lambda p: p["value"], reverse=True),
         "trades": trades[::-1],
     }

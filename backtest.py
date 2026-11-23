@@ -3,8 +3,10 @@
 Backtest delle regole di portafoglio sui CSV di prices/. Le regole hanno parametri
 fissi e non vengono ottimizzate sui dati. Una decisione presa alla chiusura di un
 giorno si applica dal giorno dopo, quindi nessuna strategia vede il futuro. I costi
-sono proporzionali a quanto si scambia; le tasse non sono incluse. Per i decenni
-senza ETF UCITS si usano gli ETF americani come approssimazione.
+sono proporzionali a quanto si scambia. Ogni strategia gira due volte: lorda e netta
+delle tasse italiane (vedi tax_rules.py), con la tassa a ogni vendita, il bollo e,
+alla fine, la tassa sulle plusvalenze non ancora vendute, come se si chiudesse tutto.
+Per i decenni senza ETF UCITS si usano gli ETF americani come approssimazione.
 
 Uso:
     python3 backtest.py
@@ -19,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 import market_history
+import tax_rules
 from risk_rules import PROFILE
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
@@ -72,28 +75,60 @@ def rebalance_dates(index: pd.DatetimeIndex, frequency: str) -> pd.DatetimeIndex
     return pd.DatetimeIndex(marker.resample(frequency).last().dropna())
 
 
-def simulate(returns: pd.DataFrame, targets: pd.DataFrame, cost: float) -> tuple[pd.Series, float]:
+def simulate(returns: pd.DataFrame, targets: pd.DataFrame, cost: float,
+             taxed: bool = False) -> tuple[pd.Series, float, float]:
     """Applica i pesi di targets (una riga per data di decisione) lasciandoli
     variare con i prezzi tra una decisione e l'altra. Ritorna il valore del
-    portafoglio e il turnover annuo."""
+    portafoglio, il turnover annuo e il valore finale netto dopo aver chiuso tutto.
+
+    Con taxed segue il prezzo di carico di ogni titolo: a ogni vendita paga la
+    tassa sulla plusvalenza, ogni giorno il bollo, e gli interessi della liquidità
+    sono tassati al 12,5%."""
     targets = targets.reindex(columns=returns.columns, fill_value=0.0)
-    weights = targets.iloc[0].to_numpy()
+    columns = list(returns.columns)
+    cash_column = columns.index("CASH")
     start = targets.index[0]
     decisions = {date: row.to_numpy() for date, row in targets.iloc[1:].iterrows()}
     period = returns.loc[returns.index > start]
-    value, values, traded = 1.0, [], 0.0
-    for date, daily in zip(period.index, period.to_numpy()):
-        growth = 1 + float(weights @ daily)
-        value *= growth
-        weights = weights * (1 + daily) / growth
+    per_year = periods_per_year(period.index)
+    daily_returns = period.to_numpy().copy()
+    if taxed:
+        daily_returns[:, cash_column] *= 1 - tax_rules.RATES["cash"]
+    holdings = targets.iloc[0].to_numpy() * 1.0
+    basis = holdings.copy()
+    ledger = tax_rules.TaxLedger()
+    values, traded = [], 0.0
+    for date, daily in zip(period.index, daily_returns):
+        holdings = holdings * (1 + daily)
+        if taxed:
+            holdings *= 1 - tax_rules.STAMP_DUTY / per_year
+            basis[cash_column] = holdings[cash_column]
+        value = holdings.sum()
         if date in decisions:
-            trade = float(np.abs(decisions[date] - weights).sum()) / 2
-            value *= 1 - trade * cost * 2
+            wanted = decisions[date] * value
+            trade = float(np.abs(wanted - holdings).sum()) / 2 / value
             traded += trade
-            weights = decisions[date]
+            tax = 0.0
+            if taxed:
+                for i, ticker in enumerate(columns):
+                    sold = holdings[i] - wanted[i]
+                    if sold > 1e-12 and holdings[i] > 0:
+                        share = sold / holdings[i]
+                        tax += ledger.realize(ticker, sold - basis[i] * share, date.year)
+                        basis[i] -= basis[i] * share
+            value = value * (1 - trade * cost * 2) - tax
+            bought = np.maximum(decisions[date] * value - holdings, 0)
+            holdings = decisions[date] * value
+            basis = np.minimum(basis + bought, holdings) if taxed else holdings.copy()
+            basis[cash_column] = holdings[cash_column]
         values.append(value)
-    years = len(period) / periods_per_year(period.index)
-    return pd.Series(values, index=period.index), traded / years
+    final_net = values[-1]
+    if taxed:
+        year = period.index[-1].year
+        final_net -= sum(ledger.realize(ticker, holdings[i] - basis[i], year)
+                         for i, ticker in enumerate(columns) if i != cash_column)
+    years = len(period) / per_year
+    return pd.Series(values, index=period.index), traded / years, final_net
 
 
 def metrics(values: pd.Series, cash: pd.Series, turnover: float) -> dict:
@@ -167,8 +202,11 @@ def run_block(block: str, strategies: dict[str, pd.DataFrame], returns: pd.DataF
     rows = []
     for name, targets in strategies.items():
         targets = targets.dropna().loc[start:]
-        values, turnover = simulate(returns, targets, cost)
+        values, turnover, _ = simulate(returns, targets, cost)
         row = {"blocco": block, "strategia": name, **metrics(values, returns["CASH"], turnover)}
+        taxed_values, _, final_net = simulate(returns, targets, cost, taxed=True)
+        years = len(taxed_values) / periods_per_year(taxed_values.index)
+        row["rendimento_netto_tasse"] = final_net ** (1 / years) - 1
         recent = values.loc[OUT_OF_SAMPLE_START:]
         if values.index[0] < pd.Timestamp(OUT_OF_SAMPLE_START):
             years = len(recent) / periods_per_year(recent.index)
