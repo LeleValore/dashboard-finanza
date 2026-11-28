@@ -22,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 import market_history
+import regime
 import volatility
 
 BASE_DIR = Path(__file__).parent
@@ -92,6 +93,13 @@ def market_warnings(ticker: str, entry: float, stop: float, horizon: str = "medi
                 f"rischia di scattare per il normale rumore. Stop suggerito: sotto {suggested:.2f} "
                 "(con importo più piccolo, per rischiare la stessa cifra)."
             )
+    try:
+        state = regime.current()
+    except Exception:
+        state = None
+    if state and state["regime"] == "risk-off":
+        warnings.append(f"Regime di mercato risk-off dal {state['since']}: considera un importo più piccolo, "
+                        "per esempio la metà.")
     vix = _load_close("^VIX")
     if vix is not None and len(vix) and vix.iloc[-1] > PROFILE["alert_vix"]:
         warnings.append(f"Il VIX è a {vix.iloc[-1]:.0f}: mercato molto nervoso, le oscillazioni sono ampie.")

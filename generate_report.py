@@ -41,6 +41,7 @@ import growth_screener
 import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
 import market_history
 import paper_portfolio
+import regime
 import risk_rules
 import volatility
 
@@ -396,13 +397,15 @@ def fetch_myfxbook_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
         return []
 
 
-def fetch_forexfactory_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
+def fetch_forexfactory_calendar(limit: int = SCRAPING_LIMIT) -> list[dict] | None:
     """Calendario della settimana dal file JSON pubblico di Forex Factory.
 
     A differenza di Myfxbook risponde anche dai server di GitHub e riporta
     previsione e dato precedente. Tiene solo gli eventi ad alto impatto da
     oggi in avanti e salva la settimana intera nello storico privato, così in
-    seguito si sa quali giorni avevano dati macro importanti.
+    seguito si sa quali giorni avevano dati macro importanti. Il file copre solo la
+    settimana in corso: nel weekend è normale non trovare eventi. None se la fonte
+    non risponde.
     """
     try:
         response = requests.get(FOREXFACTORY_CALENDAR_URL, headers=SCRAPING_HEADERS, timeout=REQUEST_TIMEOUT)
@@ -410,7 +413,7 @@ def fetch_forexfactory_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
         events = response.json()
     except Exception as exc:
         print(f"⚠️  Forex Factory non raggiungibile ({exc}), salto")
-        return []
+        return None
 
     today = datetime.date.today()
     CALENDAR_DIR.mkdir(parents=True, exist_ok=True)
@@ -443,8 +446,13 @@ def fetch_forexfactory_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
     return results[:limit]
 
 
-def fetch_scraped_news() -> list[dict]:
-    return fetch_forexfactory_calendar() or fetch_myfxbook_calendar()
+def fetch_scraped_news() -> tuple[list[dict], bool]:
+    """Eventi del calendario e se una fonte ha risposto."""
+    events = fetch_forexfactory_calendar()
+    if events is None:
+        events = fetch_myfxbook_calendar()
+        return events, bool(events)
+    return events, True
 
 
 # ----------------------------------------------------------------------
@@ -825,16 +833,17 @@ def coverage_check(name: str, done: int, total: int) -> dict:
     return {"name": name, "status": status, "detail": f"{done}/{total}"}
 
 
-def build_system_status(quotes: list[dict], total_news: int, calendar_events: int, high_priority: list[dict],
+def build_system_status(quotes: list[dict], total_news: int, calendar: tuple[int, bool], high_priority: list[dict],
                         bank_reports: list[dict], pending_documents: int, saved_tickers: int, tracked: int,
                         growth_rows: list[dict], paper_summary: dict | None,
-                        volatility_rows: list[dict]) -> list[dict]:
+                        volatility_rows: list[dict], regime_state: dict | None) -> list[dict]:
     """Lo stato di ogni fonte: un fallimento non deve mai passare inosservato."""
     limits = risk_rules.loss_limit_breaches(risk_rules.read_history())
     return [
         coverage_check("Quotazioni", sum(1 for q in quotes if not q["error"]), len(quotes)),
         {"name": "Notizie", "status": "ok" if total_news else "error", "detail": str(total_news)},
-        {"name": "Calendario economico", "status": "ok" if calendar_events else "error", "detail": str(calendar_events)},
+        {"name": "Calendario economico", "status": "ok" if calendar[1] else "error",
+         "detail": f"{calendar[0]} eventi in arrivo" if calendar[1] else "fonte non raggiungibile"},
         coverage_check("Sentiment", sum(1 for i in high_priority if i.get("sentiment")), len(high_priority)),
         coverage_check("Pagine dei Giganti", len(bank_reports), len(BANK_SOURCES)),
         coverage_check("Riassunti dei Giganti", sum(1 for b in bank_reports if b["ai_summary"]), len(bank_reports)),
@@ -842,6 +851,8 @@ def build_system_status(quotes: list[dict], total_news: int, calendar_events: in
          "detail": f"{pending_documents} in attesa"},
         coverage_check("Storico prezzi", saved_tickers, tracked),
         {"name": "Aziende in crescita", "status": "ok" if growth_rows else "error", "detail": str(len(growth_rows))},
+        {"name": "Regime di mercato", "status": "ok" if regime_state else "error",
+         "detail": regime_state["regime"] if regime_state else "non calcolato"},
         {"name": "Movimento atteso", "status": "ok" if volatility_rows else "error",
          "detail": f"{len(volatility_rows)} strumenti"},
         {"name": "Portafoglio virtuale", "status": "ok" if paper_summary else "error",
@@ -908,6 +919,37 @@ def render_growth_section(rows: list[dict], report_themes: list[dict]) -> str:
 
 
 VOLATILITY_LEVELS = {"calmo": "positive", "normale": "neutral", "agitato": "negative"}
+REGIME_DISPLAY = {
+    "risk-on": ("🟢", "Risk-on", "Condizioni normali: segui il piano."),
+    "neutrale": ("🟡", "Neutrale", "Qualche tensione: niente operazioni fuori piano e stop sempre rispettati."),
+    "risk-off": ("🔴", "Risk-off", "Mercato teso. Dal 2008 in questo regime le oscillazioni del mese dopo sono "
+                 "state più del doppio e i mesi sotto il −5% tre volte più frequenti. Riduci gli importi delle "
+                 "nuove operazioni. Non vuol dire vendere tutto: in media il mese dopo non è andato peggio."),
+}
+
+
+def render_regime_section(state: dict | None) -> str:
+    """Il regime di oggi con i segnali che lo determinano."""
+    if state is None:
+        return ""
+    icon, label, advice = REGIME_DISPLAY[state["regime"]]
+    pending = ""
+    if state["raw"] != state["regime"]:
+        pending = (f" I segnali di oggi indicano {REGIME_DISPLAY[state['raw']][1].lower()}: "
+                   f"il cambio vale se dura {regime.CONFIRM_DAYS} giorni di fila.")
+    items = "".join(
+        f"<li>{'– Senza dati' if s['alarm'] is None else '⚠️ Sì' if s['alarm'] else '✅ No'} · {html.escape(s['label'])}</li>"
+        for s in state["signals"]
+    )
+    return f"""
+    <section>
+      <h2>🚦 Regime di mercato</h2>
+      <div class="card"><div class="card-price">{icon} {label}</div>
+        <div class="card-name">dal {html.escape(state['since'])} · {state['alarms']} segnali su {state['available']} in allarme</div>
+        <p class="bank-summary">{html.escape(advice + pending)}</p>
+      </div>
+      <ul class="bank-risks">{items}</ul>
+    </section>"""
 
 
 def render_volatility_section(rows: list[dict], paper_summary: dict | None) -> str:
@@ -1083,6 +1125,7 @@ def render_html(
     paper_summary: dict | None,
     system_status: list[dict],
     volatility_rows: list[dict],
+    regime_state: dict | None,
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1103,6 +1146,7 @@ def render_html(
     growth_html = render_growth_section(growth_rows, consensus["themes"])
     paper_html = render_paper_section(paper_summary)
     volatility_html = render_volatility_section(volatility_rows, paper_summary)
+    regime_html = render_regime_section(regime_state)
     status_html = render_status_section(system_status)
 
     search_index_json = json.dumps(search_index, ensure_ascii=False).replace("</", "<\\/")
@@ -1138,6 +1182,7 @@ def render_html(
       <div class="updated">Aggiornato il {now}</div>
     </header>
 {status_html}
+{regime_html}
     <section>
       <h2>Indici di mercato</h2>
       <div class="grid">{indices_html}
@@ -1556,7 +1601,7 @@ def main():
         print(f"      {category}: {len(items)} notizie")
 
     print("[3/11] Calendario economico (Forex Factory, riserva Myfxbook; solo impatto alto)...")
-    scraped_items = fetch_scraped_news()
+    scraped_items, calendar_ok = fetch_scraped_news()
     if scraped_items:
         news_raw.setdefault(SCRAPED_NEWS_CATEGORY, []).extend(scraped_items)
     total_raw += len(scraped_items)
@@ -1592,6 +1637,13 @@ def main():
     print(f"      {saved_tickers}/{len(tracked)} ticker aggiornati")
     volatility_rows = volatility.forecast_all(tracked)
     print(f"      movimento atteso per {len(volatility_rows)} strumenti")
+    try:
+        regime_state = regime.current()
+    except Exception as exc:
+        print(f"⚠️  regime di mercato non calcolato ({exc})")
+        regime_state = None
+    if regime_state:
+        print(f"      regime {regime_state['regime']} ({regime_state['alarms']}/{regime_state['available']} allarmi)")
 
     print("[9/11] Aziende in forte crescita...")
     documents = [d for d in knowledge_base.load_all_documents() if d.get("bank") not in bank_views.SKIP_ANALYSIS_BANKS]
@@ -1605,9 +1657,9 @@ def main():
         print(f"      valore {paper_summary['value']:.2f} €, confronto {paper_summary['benchmark']:.2f} €")
 
     system_status = build_system_status(
-        indices + commodities + digital_assets, total_news, len(scraped_items), high_priority, bank_reports,
+        indices + commodities + digital_assets, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
         bank_views.count_pending_documents(), saved_tickers, len(tracked), growth_rows, paper_summary,
-        volatility_rows,
+        volatility_rows, regime_state,
     )
 
     print("[11/11] Genero report e storico...")
@@ -1617,7 +1669,7 @@ def main():
         print("      ⚠️  SITE_PASSWORD non impostata: il report NON è protetto da password")
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
-        growth_rows, paper_summary, system_status, volatility_rows,
+        growth_rows, paper_summary, system_status, volatility_rows, regime_state,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")
