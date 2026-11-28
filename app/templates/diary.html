@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Diario{% endblock %}
+{% block content %}
+<h1>Diario</h1>
+<div class="tabs">
+  <a href="/diario" class="{{ 'active' if not selected }}">Tutte</a>
+  {% for key, label in statuses.items() %}<a href="/diario?stato={{ key }}" class="{{ 'active' if selected == key }}">{{ label }}</a>{% endfor %}
+</div>
+<section class="card">
+  {% for t in trades %}
+    <a class="row" href="/diario/{{ t.id }}">
+      <span>{{ lights[t.light] }} <strong>{{ t.ticker }}</strong> <span class="muted">{{ t.created[:10] }} · {{ t.horizon }}{{ " · virtuale" if t.virtual }}</span></span>
+      <span>
+        {% if t.status == "chiusa" %}<span class="{{ 'up' if t.result_eur >= 0 else 'down' }}">{{ "%+.2f"|format(t.result_eur) }} € · {{ "%+.1f"|format(t.r_multiple) }} R</span>
+        {% else %}<span class="pill neutral">{{ statuses[t.status] }}</span>{% endif %}
+      </span>
+    </a>
+  {% else %}
+    <p class="muted">Ancora nessuna operazione. <a href="/operazione">Inizia da un'idea</a>.</p>
+  {% endfor %}
+</section>
+{% endblock %}

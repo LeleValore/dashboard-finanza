@@ -90,11 +90,11 @@ a essere spenta se non dimostra un vantaggio.
 ## Fase 5: Il tutor
 
 - [x] 5.1 Interfaccia scelta: sito privato installabile su iPhone e Mac (PWA), con server e login
-- [ ] 5.2 Scheda operazione: motivo, ingresso, stop, obiettivo, dimensione, invalidazione
-- [ ] 5.3 Controllo delle tue idee: semaforo su un'operazione prima che tu la faccia
-- [ ] 5.4 Diario delle operazioni con motivo ed emozioni
+- [x] 5.2 Scheda operazione: motivo, ingresso, stop, obiettivo, dimensione, invalidazione, con stop e obiettivo proposti dal movimento atteso
+- [x] 5.3 Controllo delle tue idee: semaforo su un'operazione prima che tu la faccia, nell'app
+- [x] 5.4 Diario delle operazioni con motivo, emozioni, fotografia del mercato ed esito, salvato nello storico privato
 - [ ] 5.5 Avvisi su telefono per segnali e stop
-- [ ] 5.6 Revisione settimanale con errori ricorrenti e cosa migliorare
+- [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
 - [ ] 5.7 Percorso didattico legato alle tue operazioni reali
 - [ ] 5.8 Chat con il tutor su mercati, report e tuo storico
 

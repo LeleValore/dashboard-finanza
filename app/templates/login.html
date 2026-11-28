@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Accesso{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Tutor</h1>
+  {% if configured %}
+  <form method="post">
+    <label>Password<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+    <button class="primary">Entra</button>
+  </form>
+  {% else %}
+  <p>Password non ancora impostata. Nel terminale lancia <code>./app.sh imposta-password</code> e poi riavvia l'app.</p>
+  {% endif %}
+</section>
+{% endblock %}

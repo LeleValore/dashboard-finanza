@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Oggi{% endblock %}
+{% block content %}
+<h1>Oggi</h1>
+
+{% for breach in breaches %}<p class="alert negative">🔴 {{ breach }}</p>{% endfor %}
+
+{% if regime %}
+{% set icon = {"risk-on": "🟢", "neutrale": "🟡", "risk-off": "🔴"}[regime.regime] %}
+<section class="card">
+  <div class="big">{{ icon }} {{ regime.regime | capitalize }}</div>
+  <div class="muted">dal {{ regime.since }} · {{ regime.alarms }} segnali su {{ regime.available }} in allarme</div>
+  <p>{{ regime_advice[regime.regime] }}
+  {% if regime.raw != regime.regime %} I segnali di oggi indicano {{ regime.raw }}: il cambio vale se dura 5 giorni.{% endif %}</p>
+  <details><summary>I segnali</summary>
+    <ul class="plain">
+    {% for s in regime.signals %}
+      <li>{{ "– Senza dati" if s.alarm is none else ("⚠️ Sì" if s.alarm else "✅ No") }} · {{ s.label }}</li>
+    {% endfor %}
+    </ul>
+  </details>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Operazioni aperte</h2>
+  {% for t in open_trades %}
+    <a class="row" href="/diario/{{ t.id }}">
+      <span><strong>{{ t.ticker }}</strong> <span class="muted">{{ t.horizon }}{{ " · virtuale" if t.virtual }}</span></span>
+      <span class="pill {{ t.now.tone }}">{{ t.now.label }}{% if t.now.r_now is defined %} · {{ "%+.1f"|format(t.now.r_now) }} R{% endif %}</span>
+    </a>
+  {% else %}
+    <p class="muted">Nessuna operazione aperta. <a href="/operazione">Valuta un'idea</a>.</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Portafoglio virtuale</h2>
+  {% for p in paper %}
+    <div class="row"><span>{{ "Principale" if p.variant == "principale" else "Variante " ~ p.variant }}</span>
+      <span><strong>{{ "%.2f"|format(p.value) }} €</strong> <span class="{{ 'up' if p.change >= 0 else 'down' }}">{{ "%+.2f"|format(p.change * 100) }}%</span></span></div>
+  {% endfor %}
+  <p class="muted">Aggiornato ogni mattina dal report. <a href="{{ report_url }}" target="_blank" rel="noopener">Apri il report completo</a>.</p>
+</section>
+
+<section class="card">
+  <h2>Eventi in arrivo</h2>
+  <ul class="plain">
+  {% for e in macro %}<li>{{ e.when.strftime("%d/%m %H:%M") }} {{ e.country }}: {{ e.title }}</li>{% endfor %}
+  {% for e in earnings %}<li>Conti di {{ e.ticker }}: {{ e.date }}{% if e.last_reaction is not none %}, ultima volta {{ "%+.1f"|format(e.last_reaction * 100) }}%{% endif %}</li>{% endfor %}
+  {% if not macro and not earnings %}<li class="muted">Nessun dato macro importante o conto trimestrale in arrivo per le tue posizioni.</li>{% endif %}
+  </ul>
+</section>
+{% endblock %}

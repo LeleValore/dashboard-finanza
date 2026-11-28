@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tutor">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-180.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<title>{% block title %}Tutor{% endblock %} · DisciplinedCapital</title>
+</head>
+<body>
+{% if session.logged_in %}
+<nav class="nav">
+  <a href="/" class="{{ 'active' if request.endpoint == 'today' }}">Oggi</a>
+  <a href="/operazione" class="{{ 'active' if request.endpoint == 'new_trade' }}">Nuova</a>
+  <a href="/diario" class="{{ 'active' if request.endpoint in ('diary', 'trade_detail') }}">Diario</a>
+  <a href="/revisione" class="{{ 'active' if request.endpoint == 'weekly_review' }}">Revisione</a>
+</nav>
+{% endif %}
+<main class="wrap">
+  {% with messages = get_flashed_messages() %}
+    {% for message in messages %}<p class="flash">{{ message }}</p>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% if session.logged_in %}
+<footer class="footer">
+  <form method="post" action="/esci"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Esci</button></form>
+  <span>Il tutor avvisa, la decisione resta tua.</span>
+</footer>
+{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

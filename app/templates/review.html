@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Revisione{% endblock %}
+{% block content %}
+<h1>Revisione</h1>
+<div class="tabs">
+  {% for d, label in [(7, "Settimana"), (30, "Mese"), (365, "Anno")] %}
+  <a href="/revisione?giorni={{ d }}" class="{{ 'active' if review.days == d }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <div class="grid3">
+    <div><div class="muted">Idee</div><div class="big">{{ review.ideas }}</div></div>
+    <div><div class="muted">Aperte</div><div class="big">{{ review.opened }}</div></div>
+    <div><div class="muted">Scartate</div><div class="big">{{ review.discarded }}</div></div>
+  </div>
+  {% if review.closed %}
+  <div class="row"><span>Chiuse</span><strong>{{ review.closed }}</strong></div>
+  <div class="row"><span>Risultato</span><strong class="{{ 'up' if review.result_eur >= 0 else 'down' }}">{{ "%+.2f"|format(review.result_eur) }} €</strong></div>
+  <div class="row"><span>In guadagno</span><strong>{{ "%.0f"|format(review.win_rate * 100) }}%</strong></div>
+  <div class="row"><span>R medio</span><strong>{{ "%+.2f"|format(review.avg_r) }}</strong></div>
+  {% else %}
+  <p class="muted">Nessuna operazione chiusa nel periodo: le statistiche arrivano con le prime chiusure.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Errori ricorrenti</h2>
+  {% for name, count in review.mistakes %}<div class="row"><span>{{ name }}</span><strong>{{ count }}</strong></div>
+  {% else %}<p class="muted">Nessun errore riconosciuto nel periodo.</p>{% endfor %}
+</section>
+
+{% for title, rows in [("Per colore del semaforo", review.by_light), ("Per emozione all'ingresso", review.by_emotion), ("Per orizzonte", review.by_horizon)] %}
+{% if rows %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  {% for g in rows %}
+  <div class="row"><span>{{ lights.get(g.name, "") }} {{ g.name }} <span class="muted">({{ g.count }})</span></span>
+    <span>{{ "%.0f"|format(g.win_rate * 100) }}% in guadagno · {{ "%+.2f"|format(g.avg_r) }} R</span></div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endfor %}
+
+{% if review.lessons %}
+<section class="card">
+  <h2>Le tue lezioni</h2>
+  <ul>{% for l in review.lessons %}<li>{{ l }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<p class="muted">Con poche operazioni le percentuali dicono poco: diventano affidabili dopo qualche decina di chiusure.</p>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Nuova operazione{% endblock %}
+{% block content %}
+<h1>Nuova operazione</h1>
+<p class="muted">Scrivi il piano prima di comprare: il semaforo lo controlla con le tue regole. Solo titolo, prezzo e stop sono necessari.</p>
+
+{% if error %}<p class="alert negative">{{ error }}</p>{% endif %}
+
+{% if evaluation %}
+<section class="card result {{ evaluation.color }}">
+  <div class="big">{{ lights[evaluation.color] }} {{ evaluation.color | upper }}</div>
+  {% if evaluation.risk_eur is not none %}
+  <p>Importo massimo consigliato: <strong>{{ "%.2f"|format(evaluation.max_amount) }} €</strong><br>
+  Se scatta lo stop con {{ "%.2f"|format(evaluation.amount) }} € perdi circa <strong>{{ "%.2f"|format(evaluation.risk_eur) }} €</strong>
+  ({{ "%.1f"|format(evaluation.risk_share * 100) }}% del patrimonio, commissioni incluse).</p>
+  {% endif %}
+  {% if evaluation.reward_risk is not none %}<p>Guadagno potenziale / rischio: <strong>{{ "%.1f"|format(evaluation.reward_risk) }}</strong></p>{% endif %}
+  <ul>{% for r in evaluation.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  <p class="muted">È un avviso: la decisione resta tua.</p>
+</section>
+{% endif %}
+
+<form method="post" class="card" id="trade-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid2">
+    <label>Titolo<input name="ticker" list="tickers" value="{{ form.get('ticker', '') }}" placeholder="es. NVDA, BTC-USD" autocapitalize="characters" required></label>
+    <label>Orizzonte
+      <select name="horizon">{% for h in horizons %}<option value="{{ h }}" {{ 'selected' if form.get('horizon', 'medio') == h }}>{{ h }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <datalist id="tickers">{% for t in tickers %}<option value="{{ t }}">{% endfor %}</datalist>
+  <button type="button" class="secondary" id="suggest">Proponi prezzo, stop e obiettivo</button>
+  <p class="muted" id="suggest-note"></p>
+  <div class="grid2">
+    <label>Prezzo di acquisto<input name="entry" inputmode="decimal" value="{{ form.get('entry', '') }}" required></label>
+    <label>Stop<input name="stop" inputmode="decimal" value="{{ form.get('stop', '') }}" required></label>
+    <label>Obiettivo<input name="target" inputmode="decimal" value="{{ form.get('target', '') }}"></label>
+    <label>Importo in euro<input name="amount" inputmode="decimal" value="{{ form.get('amount', '') }}" placeholder="vuoto = il massimo consigliato"></label>
+  </div>
+  <label>Perché la fai<textarea name="reason" rows="2" placeholder="facoltativo">{{ form.get('reason', '') }}</textarea></label>
+  <label>Cosa la renderebbe sbagliata<textarea name="invalidation" rows="2" placeholder="facoltativo, es. chiusura sotto la media a 50 giorni">{{ form.get('invalidation', '') }}</textarea></label>
+  <div class="grid2">
+    <label>Come ti senti
+      <select name="emotion">{% for e in emotions %}<option {{ 'selected' if form.get('emotion', 'calmo') == e }}>{{ e }}</option>{% endfor %}</select>
+    </label>
+    <label>Fiducia (1-5)<input name="confidence" type="number" min="1" max="5" value="{{ form.get('confidence', 3) }}"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="real" {{ 'checked' if form.get('real') }}> Operazione con denaro vero</label>
+  <div class="buttons">
+    <button name="action" value="check" class="primary">Controlla</button>
+    <button name="action" value="idea" class="secondary">Salva come idea</button>
+    <button name="action" value="aperta" class="secondary">Salva come aperta</button>
+  </div>
+</form>
+{% endblock %}

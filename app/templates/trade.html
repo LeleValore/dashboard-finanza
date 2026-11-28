@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ trade.ticker }}{% endblock %}
+{% block content %}
+<h1>{{ lights[trade.light] }} {{ trade.ticker }} <span class="pill neutral">{{ statuses[trade.status] }}</span></h1>
+<p class="muted">{{ trade.created.replace("T", " ") }} · orizzonte {{ trade.horizon }} · {{ "virtuale" if trade.virtual else "denaro vero" }}</p>
+
+<section class="card">
+  <h2>Il piano</h2>
+  <div class="row"><span>Ingresso</span><strong>{{ "%.2f"|format(trade.entry) }}</strong></div>
+  <div class="row"><span>Stop</span><strong>{{ "%.2f"|format(trade.stop) }}</strong></div>
+  <div class="row"><span>Obiettivo</span><strong>{{ "%.2f"|format(trade.target) if trade.target else "–" }}</strong></div>
+  <div class="row"><span>Importo</span><strong>{{ "%.2f"|format(trade.amount) }} € <span class="muted">(max {{ "%.2f"|format(trade.max_amount) }} €)</span></strong></div>
+  <div class="row"><span>Rischio a stop</span><strong>{{ "%.2f"|format(trade.risk_eur) if trade.risk_eur is not none else "–" }} €</strong></div>
+  {% if trade.reason %}<p><strong>Perché:</strong> {{ trade.reason }}</p>{% endif %}
+  {% if trade.invalidation %}<p><strong>Sbagliata se:</strong> {{ trade.invalidation }}</p>{% endif %}
+  <p class="muted">Emozione: {{ trade.emotion }} · fiducia {{ trade.confidence }}/5</p>
+  {% if trade.light_reasons %}<details><summary>Cosa diceva il semaforo</summary><ul>{% for r in trade.light_reasons %}<li>{{ r }}</li>{% endfor %}</ul></details>{% endif %}
+  {% set c = trade.context %}
+  <details><summary>Il mercato in quel momento</summary>
+    <ul class="plain">
+      <li>Regime: {{ c.regime or "–" }}</li>
+      <li>VIX: {{ "%.1f"|format(c.vix) if c.vix else "–" }}</li>
+      {% if c.move_day %}<li>Movimento atteso: ±{{ "%.1f"|format(c.move_day * 100) }}% al giorno, ±{{ "%.1f"|format(c.move_month * 100) }}% al mese ({{ c.volatility_level }})</li>{% endif %}
+      <li>Prossimi conti: {{ c.next_earnings or "–" }}</li>
+    </ul>
+  </details>
+</section>
+
+{% if now %}
+<section class="card">
+  <h2>Adesso</h2>
+  <div class="row"><span>Ultimo prezzo</span><strong>{{ "%.2f"|format(now.price) if now.price else "–" }}</strong></div>
+  <div class="row"><span>Stato</span><span class="pill {{ now.tone }}">{{ now.label }}{% if now.r_now is defined %} · {{ "%+.1f"|format(now.r_now) }} R{% endif %}</span></div>
+</section>
+{% endif %}
+
+{% if trade.status == "chiusa" %}
+<section class="card">
+  <h2>Esito</h2>
+  <div class="row"><span>Uscita</span><strong>{{ "%.2f"|format(trade.exit_price) }} il {{ trade.exit_date }} ({{ trade.exit_reason }})</strong></div>
+  <div class="row"><span>Risultato</span><strong class="{{ 'up' if trade.result_eur >= 0 else 'down' }}">{{ "%+.2f"|format(trade.result_eur) }} € · {{ "%+.1f"|format(trade.r_multiple) }} R</strong></div>
+  <p class="muted">Emozione all'uscita: {{ trade.exit_emotion }}</p>
+  {% if trade.lesson %}<p><strong>Lezione:</strong> {{ trade.lesson }}</p>{% endif %}
+  {% if trade.mistakes %}<p><strong>Da migliorare:</strong> {{ trade.mistakes | join(", ") }}</p>{% else %}<p>✅ Piano rispettato.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if trade.status in ("idea", "aperta") %}
+<section class="card">
+  {% if trade.status == "idea" %}
+  <form method="post" class="buttons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="action" value="aperta" class="primary">L'ho aperta</button>
+    <button name="action" value="scartata" class="secondary">La scarto</button>
+  </form>
+  {% else %}
+  <h2>Chiudi l'operazione</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <label>Prezzo di uscita<input name="exit_price" inputmode="decimal" value="{{ '%.2f'|format(now.price) if now and now.price else '' }}" required></label>
+      <label>Data<input name="exit_date" type="date" value="{{ today }}"></label>
+      <label>Perché esci<select name="exit_reason">{% for r in exit_reasons %}<option>{{ r }}</option>{% endfor %}</select></label>
+      <label>Come ti senti<select name="exit_emotion">{% for e in emotions %}<option>{{ e }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Cosa hai imparato<textarea name="lesson" rows="2" placeholder="facoltativo"></textarea></label>
+    <button name="action" value="chiudi" class="primary">Chiudi</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
