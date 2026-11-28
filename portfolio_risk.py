@@ -105,8 +105,9 @@ def portfolio_risk(positions: dict[str, float], cash: float) -> dict | None:
             return None
         moves[ticker] = forecast
     corr = weekly_returns(tickers).corr().reindex(index=tickers, columns=tickers)
-    corr = corr.fillna(MISSING_CORR)
-    np.fill_diagonal(corr.values, 1.0)
+    matrix = corr.fillna(MISSING_CORR).to_numpy(copy=True)
+    np.fill_diagonal(matrix, 1.0)
+    corr = pd.DataFrame(matrix, index=tickers, columns=tickers)
 
     def sigma(period: str) -> tuple[float, np.ndarray]:
         vols = np.array([moves[t][f"move_{period}"] for t in tickers])
