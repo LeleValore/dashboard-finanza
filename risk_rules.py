@@ -22,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 import market_history
+import volatility
 
 BASE_DIR = Path(__file__).parent
 DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR)
@@ -33,7 +34,9 @@ LIGHTS = {GREEN: "🟢", YELLOW: "🟡", RED: "🔴"}
 LOSS_PERIOD_DAYS = {"giornaliera": 1, "settimanale": 7, "mensile": 30}
 TREND_DAYS = 200
 VOLATILITY_DAYS = 20
-MIN_STOP_IN_DAILY_MOVES = 1.5
+# Lo stop deve stare fuori dal rumore normale dell'orizzonte: chi tiene un titolo per
+# settimane deve sopportarne le oscillazioni settimanali, non solo quelle di un giorno.
+STOP_NOISE = {"breve": ("giorno", 1.5), "medio": ("settimana", 1.0), "lungo": ("mese", 1.0)}
 MAX_COST_SHARE_OF_RISK = 0.40
 
 
@@ -62,7 +65,7 @@ def _load_close(ticker: str) -> pd.Series | None:
     return pd.read_csv(path, index_col="Date", parse_dates=True)["Close"].dropna()
 
 
-def market_warnings(ticker: str, entry: float, stop: float) -> list[str]:
+def market_warnings(ticker: str, entry: float, stop: float, horizon: str = "medio") -> list[str]:
     """Avvisi dal contesto di mercato, se ci sono i dati del titolo."""
     warnings = []
     close = _load_close(ticker)
@@ -71,12 +74,23 @@ def market_warnings(ticker: str, entry: float, stop: float) -> list[str]:
     else:
         if close.iloc[-1] < close.iloc[-TREND_DAYS:].mean():
             warnings.append("Il prezzo è sotto la media a 200 giorni: stai comprando contro il trend.")
-        daily_move = close.pct_change().iloc[-VOLATILITY_DAYS:].std()
+        forecast = volatility.forecast_ticker(ticker)
+        period, multiple = STOP_NOISE[horizon]
+        if forecast:
+            move = forecast[f"move_{period}"]
+            if forecast["level"] == "agitato":
+                warnings.append(f"Il titolo è più agitato che nel {forecast['percentile']:.0%} dei giorni degli "
+                                "ultimi 5 anni: oscillazioni più ampie del solito.")
+        else:
+            period, multiple = "giorno", 1.5
+            move = close.pct_change().iloc[-VOLATILITY_DAYS:].std()
         stop_distance = (entry - stop) / entry
-        if stop_distance < daily_move * MIN_STOP_IN_DAILY_MOVES:
+        if stop_distance < move * multiple:
+            suggested = entry * (1 - move * multiple)
             warnings.append(
-                f"Lo stop è al {stop_distance:.1%} ma il titolo si muove di circa {daily_move:.1%} al giorno: "
-                "rischia di scattare per il normale rumore."
+                f"Lo stop è al {stop_distance:.1%} ma il titolo si muove di circa {move:.1%} in un{'a' if period == 'settimana' else ''} {period}: "
+                f"rischia di scattare per il normale rumore. Stop suggerito: sotto {suggested:.2f} "
+                "(con importo più piccolo, per rischiare la stessa cifra)."
             )
     vix = _load_close("^VIX")
     if vix is not None and len(vix) and vix.iloc[-1] > PROFILE["alert_vix"]:
@@ -139,7 +153,7 @@ def evaluate_trade(ticker: str, entry: float, stop: float, target: float | None 
         red.append(f"{amount:.2f} € superano il peso massimo per l'orizzonte {horizon} "
                    f"({capital * PROFILE['max_position'][horizon]:.2f} €).")
 
-    yellow = market_warnings(ticker, entry, stop)
+    yellow = market_warnings(ticker, entry, stop, horizon)
     if target is None:
         yellow.append("Manca l'obiettivo: senza non si può misurare se il guadagno vale il rischio.")
     elif target <= entry:

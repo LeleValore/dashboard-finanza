@@ -42,6 +42,7 @@ import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente local
 import market_history
 import paper_portfolio
 import risk_rules
+import volatility
 
 # ----------------------------------------------------------------------
 # CONFIGURAZIONE — modifica qui ticker e fonti di notizie
@@ -826,7 +827,8 @@ def coverage_check(name: str, done: int, total: int) -> dict:
 
 def build_system_status(quotes: list[dict], total_news: int, calendar_events: int, high_priority: list[dict],
                         bank_reports: list[dict], pending_documents: int, saved_tickers: int, tracked: int,
-                        growth_rows: list[dict], paper_summary: dict | None) -> list[dict]:
+                        growth_rows: list[dict], paper_summary: dict | None,
+                        volatility_rows: list[dict]) -> list[dict]:
     """Lo stato di ogni fonte: un fallimento non deve mai passare inosservato."""
     limits = risk_rules.loss_limit_breaches(risk_rules.read_history())
     return [
@@ -840,6 +842,8 @@ def build_system_status(quotes: list[dict], total_news: int, calendar_events: in
          "detail": f"{pending_documents} in attesa"},
         coverage_check("Storico prezzi", saved_tickers, tracked),
         {"name": "Aziende in crescita", "status": "ok" if growth_rows else "error", "detail": str(len(growth_rows))},
+        {"name": "Movimento atteso", "status": "ok" if volatility_rows else "error",
+         "detail": f"{len(volatility_rows)} strumenti"},
         {"name": "Portafoglio virtuale", "status": "ok" if paper_summary else "error",
          "detail": "aggiornato" if paper_summary else "non aggiornato"},
         {"name": "Limiti di perdita", "status": "error" if limits else "ok",
@@ -900,6 +904,42 @@ def render_growth_section(rows: list[dict], report_themes: list[dict]) -> str:
         </table>
       </div>
       <ul class="bank-risks">{themes_html}</ul>
+    </section>"""
+
+
+VOLATILITY_LEVELS = {"calmo": "positive", "normale": "neutral", "agitato": "negative"}
+
+
+def render_volatility_section(rows: list[dict], paper_summary: dict | None) -> str:
+    """Movimento atteso delle posizioni del portafoglio virtuale, degli strumenti del
+    portafoglio, delle crypto e degli indici. Il CSV del giorno contiene tutti gli altri."""
+    if not rows:
+        return ""
+    held = [p["ticker"] for p in paper_summary["positions"]] if paper_summary else []
+    order = [*held, *PORTFOLIO_INSTRUMENTS.values(), *DIGITAL_ASSETS.values(), *INDICES.values()]
+    by_ticker = {row["ticker"]: row for row in rows}
+    body = ""
+    for ticker in dict.fromkeys(order):
+        row = by_ticker.get(ticker)
+        if row is None:
+            continue
+        mark = " ⭐" if ticker in held else ""
+        body += f"""
+          <tr><th scope="row">{html.escape(str(row['name']))}{mark} <span class="stance-empty">{html.escape(ticker)}</span></th>
+          <td>±{row['move_giorno'] * 100:.1f}%</td><td>±{row['move_settimana'] * 100:.1f}%</td><td>±{row['move_mese'] * 100:.1f}%</td>
+          <td>{-1.645 * row['move_giorno'] * 100:.1f}%</td>
+          <td><span class="stance {VOLATILITY_LEVELS[row['level']]}">{row['level']}</span></td></tr>"""
+    return f"""
+    <section>
+      <h2>📏 Movimento atteso</h2>
+      <p class="search-hint">Quanto può muoversi ogni strumento, in su o in giù: in circa 2 casi su 3 il movimento resta entro questi valori. La direzione non si può prevedere, l'ampiezza sì. "Giornata brutta" è il calo che si supera in circa 1 giorno su 20. Il livello confronta il rischio di oggi con gli ultimi 5 anni. ⭐ = posizione del portafoglio virtuale. Modello: {html.escape(volatility.MODEL.upper())}, verificato dal 2018 contro la volatilità storica.</p>
+      <div class="views-scroll">
+        <table class="views-table">
+          <thead><tr><th>Strumento</th><th>Giorno</th><th>Settimana</th><th>Mese</th><th>Giornata brutta</th><th>Livello</th></tr></thead>
+          <tbody>{body}
+          </tbody>
+        </table>
+      </div>
     </section>"""
 
 
@@ -1042,6 +1082,7 @@ def render_html(
     growth_rows: list[dict],
     paper_summary: dict | None,
     system_status: list[dict],
+    volatility_rows: list[dict],
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1061,6 +1102,7 @@ def render_html(
     views_html = render_views_section(consensus)
     growth_html = render_growth_section(growth_rows, consensus["themes"])
     paper_html = render_paper_section(paper_summary)
+    volatility_html = render_volatility_section(volatility_rows, paper_summary)
     status_html = render_status_section(system_status)
 
     search_index_json = json.dumps(search_index, ensure_ascii=False).replace("</", "<\\/")
@@ -1114,6 +1156,7 @@ def render_html(
       </div>
     </section>
 {paper_html}
+{volatility_html}
 {growth_html}
 {views_html}
 {bank_html}
@@ -1547,6 +1590,8 @@ def main():
                **growth_screener.tracked_companies()}
     saved_tickers = market_history.update_price_history(tracked)
     print(f"      {saved_tickers}/{len(tracked)} ticker aggiornati")
+    volatility_rows = volatility.forecast_all(tracked)
+    print(f"      movimento atteso per {len(volatility_rows)} strumenti")
 
     print("[9/11] Aziende in forte crescita...")
     documents = [d for d in knowledge_base.load_all_documents() if d.get("bank") not in bank_views.SKIP_ANALYSIS_BANKS]
@@ -1562,6 +1607,7 @@ def main():
     system_status = build_system_status(
         indices + commodities + digital_assets, total_news, len(scraped_items), high_priority, bank_reports,
         bank_views.count_pending_documents(), saved_tickers, len(tracked), growth_rows, paper_summary,
+        volatility_rows,
     )
 
     print("[11/11] Genero report e storico...")
@@ -1571,7 +1617,7 @@ def main():
         print("      ⚠️  SITE_PASSWORD non impostata: il report NON è protetto da password")
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
-        growth_rows, paper_summary, system_status,
+        growth_rows, paper_summary, system_status, volatility_rows,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")
