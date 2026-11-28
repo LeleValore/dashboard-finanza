@@ -22,6 +22,7 @@ import events
 import journal
 import knowledge_base
 import learning
+import memory
 import regime
 import risk_rules
 import volatility
@@ -48,6 +49,8 @@ Regole:
 - Non promettere guadagni e non dare certezze sulla direzione dei prezzi: il progetto ha verificato che si prevede bene l'ampiezza dei movimenti, non la direzione.
 - Il semaforo avvisa e non blocca: la decisione e gli ordini restano sempre suoi.
 - Se l'idea viola le sue regole o nasce da un'emozione forte, dillo con franchezza e gentilezza.
+- Quando valuti un'idea o ti chiede cosa è successo in passato, usa situazioni_simili e cita le sue operazioni vere con il loro esito.
+- Tieni conto della sua memoria personale qui sotto: obiettivi, punti deboli e regole che ha approvato.
 - Risposte di norma sotto le 200 parole, con elenchi brevi quando aiutano."""
 
 TOOLS = [
@@ -102,6 +105,15 @@ TOOLS = [
         "name": "view_banche",
         "description": "Consenso delle grandi banche sulle classi di attivo (da sovrappesare a sottopesare) e temi d'investimento dai loro report recenti.",
         "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "situazioni_simili",
+        "description": "Operazioni passate del diario in un contesto simile a quello di oggi per un titolo (stesso titolo, regime, volatilità, trend) con il loro esito, e i giorni passati con lo stesso regime con le notizie di allora.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"ticker": {"type": "string"}, "orizzonte": {"type": "string", "enum": ["breve", "medio", "lungo"]}},
+            "required": ["ticker"],
+        },
     },
     {
         "name": "lezioni",
@@ -186,6 +198,8 @@ def run_tool(name: str, args: dict):
         return _trades(int(args.get("giorni") or 30))
     if name == "view_banche":
         return _bank_views()
+    if name == "situazioni_simili":
+        return memory.situation(args["ticker"], args.get("orizzonte") or "medio")
     if name == "lezioni":
         return [{"titolo": l["title"], "letta": bool(l["read"]), "consigliata": bool(l["examples"]) and not l["read"]}
                 for l in learning.path()]
@@ -201,9 +215,10 @@ def reply(history: list, question: str) -> tuple[str, list[str]]:
     today = f"Oggi è {datetime.date.today():%d/%m/%Y}."
     history.append({"role": "user", "content": f"{today}\n\n{question}" if not history else question})
     used = []
+    system = f"{SYSTEM}\n\nMemoria personale:\n{memory.memory_text()}"
     for _ in range(MAX_TOOL_ROUNDS):
         response = client.messages.create(
-            model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM, tools=TOOLS, messages=history,
+            model=MODEL, max_tokens=MAX_TOKENS, system=system, tools=TOOLS, messages=history,
             output_config={"effort": "medium"},
         )
         history.append({"role": "assistant", "content": response.content})

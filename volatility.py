@@ -22,6 +22,7 @@ Uso:
 from __future__ import annotations
 
 import datetime
+import json
 import os
 from pathlib import Path
 
@@ -33,6 +34,11 @@ import market_history
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
 VOLATILITY_DIR = DATA_DIR / "volatility"
 EVALUATION_FILE = VOLATILITY_DIR / "evaluation.csv"
+CHOICE_FILE = VOLATILITY_DIR / "model_choice.json"
+# Un modello sfidante sostituisce quello in uso solo se fa meglio nella maggior parte
+# dei casi e di un margine non trascurabile (punto 6.7).
+SWITCH_WIN_SHARE = 0.6
+SWITCH_MIN_GAIN = 0.01
 
 # Scelto con la verifica (python3 volatility.py): batte la storica nel 97% degli
 # strumenti su ogni orizzonte; la media con l'HAR non fa meglio.
@@ -171,7 +177,7 @@ def evaluate(ticker: str) -> list[dict]:
             row[f"qlike_{model}"] = qlike(predicted[model][valid.index], valid) - baseline
         if days == 1:
             # quanto spesso il giorno dopo scende oltre la "giornata brutta, 1 su 20" prevista
-            sigma = np.sqrt(predicted[MODEL][valid.index])
+            sigma = np.sqrt(predicted[current_model()][valid.index])
             row["superamenti_1_su_20"] = float((returns.shift(-1)[valid.index] < -1.645 * sigma).mean())
         rows.append(row)
     return rows
@@ -192,13 +198,40 @@ def forecast_ticker(ticker: str) -> dict | None:
     if returns is None or len(returns) < MIN_HISTORY:
         return None
     r2 = returns ** 2
-    row = {"ticker": ticker, "date": returns.index[-1].date().isoformat(), "model": MODEL}
+    model = current_model()
+    row = {"ticker": ticker, "date": returns.index[-1].date().isoformat(), "model": model}
     for label, days in horizons(returns).items():
-        series = forecasts(r2, r2.index[-1], days)[MODEL]
+        series = forecasts(r2, r2.index[-1], days)[model]
         row[f"move_{label}"] = float(np.sqrt(series.iloc[-1] * days))
         if days == 1:
             row["percentile"], row["level"] = _level(series)
     return row
+
+
+def current_model() -> str:
+    """Il modello in uso: quello scelto dall'ultima verifica, altrimenti MODEL."""
+    if CHOICE_FILE.exists():
+        return json.loads(CHOICE_FILE.read_text(encoding="utf-8"))["model"]
+    return MODEL
+
+
+def choose_model(results: pd.DataFrame) -> dict:
+    """Campione contro sfidanti sulla verifica appena fatta. Cambia solo se lo sfidante
+    migliore batte il modello in uso in almeno SWITCH_WIN_SHARE dei casi
+    (strumento e orizzonte) e di SWITCH_MIN_GAIN in media."""
+    champion = current_model()
+    history = json.loads(CHOICE_FILE.read_text(encoding="utf-8"))["history"] if CHOICE_FILE.exists() else []
+    scores = {m: results[f"qlike_{m}"].mean() for m in MODELS[1:]}
+    best = min((m for m in scores if m != champion), key=scores.get)
+    wins = float((results[f"qlike_{best}"] < results[f"qlike_{champion}"]).mean())
+    gain = scores[champion] - scores[best]
+    switch = wins >= SWITCH_WIN_SHARE and gain >= SWITCH_MIN_GAIN
+    decision = {"date": datetime.date.today().isoformat(), "champion": champion, "best_challenger": best,
+                "wins": wins, "gain": float(gain), "switched": switch}
+    chosen = best if switch else champion
+    VOLATILITY_DIR.mkdir(parents=True, exist_ok=True)
+    CHOICE_FILE.write_text(json.dumps({"model": chosen, "history": history + [decision]}, indent=2), encoding="utf-8")
+    return decision
 
 
 def forecast_all(tracked: dict[str, str]) -> list[dict]:
@@ -230,6 +263,7 @@ def main() -> None:
     results = pd.DataFrame(rows)
     VOLATILITY_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(EVALUATION_FILE, index=False)
+    decision = choose_model(results)
     columns = [f"qlike_{model}" for model in MODELS[1:]]
     summary = results.groupby("orizzonte")[columns].agg(["mean", lambda x: (x < 0).mean()])
     with pd.option_context("display.width", 220, "display.max_columns", None, "display.float_format", "{:.3f}".format):
@@ -238,6 +272,9 @@ def main() -> None:
         print(summary.to_string())
         print(f"\nGiorni sotto la 'giornata brutta 1 su 20' (atteso 5%): "
               f"mediana {results['superamenti_1_su_20'].median():.1%}")
+    verdict = "lo sostituisce" if decision["switched"] else "non basta per sostituirlo"
+    print(f"Modello in uso: {decision['champion']}. Il migliore sfidante, {decision['best_challenger']}, "
+          f"fa meglio nel {decision['wins']:.0%} dei casi con guadagno medio {decision['gain']:+.3f}: {verdict}.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,48 @@
+name: Verifica mensile dei modelli
+
+on:
+  schedule:
+    - cron: "0 3 1 * *"   # il primo di ogni mese, prima del report
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "verifica-modelli"
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scarica lo storico dal repository privato
+        uses: actions/checkout@v4
+        with:
+          repository: LeleValore/dashboard-finanza-data
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+          path: data
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: pip install pandas numpy yfinance
+
+      - name: Rifà la verifica del movimento atteso e sceglie il modello
+        env:
+          DATA_DIR: data
+        run: python3 volatility.py
+
+      - name: Salva la scelta nello storico
+        working-directory: data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add volatility
+          git diff --cached --quiet && exit 0
+          git commit -m "Verifica modelli $(date -u +%F)"
+          git pull --rebase -q && git push

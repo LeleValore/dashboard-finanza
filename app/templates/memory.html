@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Memoria{% endblock %}
+{% block content %}
+<h1>Memoria</h1>
+<p class="muted">Quello che il tutor ricorda di te e usa in ogni consiglio della chat.</p>
+
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>I tuoi obiettivi<textarea name="goals" rows="2" placeholder="es. far crescere 1.000 € in 5 anni senza perdere più del 25%">{{ memory.goals }}</textarea></label>
+  <label>Cose da ricordare su di te<textarea name="notes" rows="2" placeholder="es. tendo a comprare dopo le notizie, opero solo la sera">{{ memory.notes }}</textarea></label>
+  <button class="primary">Salva</button>
+</form>
+
+<section class="card">
+  <h2>Punti deboli dal diario</h2>
+  {% for w in memory.weak_points %}<div class="row"><span>{{ w }}</span></div>{% else %}<p class="muted">Nessuno ancora: emergono dalle operazioni chiuse.</p>{% endfor %}
+  {% if memory.rules %}<h2>Le tue regole</h2><ul>{% for r in memory.rules %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% if memory.lessons %}<h2>Le tue lezioni</h2><ul>{% for l in memory.lessons %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Archivio di tutte le operazioni</h2>
+  {% for e in archive %}
+    {% set c = e.context %}
+    <div class="row">
+      <span>{% if e.id %}<a href="/diario/{{ e.id }}"><strong>{{ e.ticker }}</strong></a>{% else %}<strong>{{ e.ticker }}</strong>{% endif %}
+        <span class="muted">{{ e.date }} · {{ e.source }} · {{ e.what }}{% if c.regime %} · {{ c.regime }}{% endif %}{% if c.vix %} · VIX {{ "%.0f"|format(c.vix) }}{% endif %}</span></span>
+      <span>{% if e.r_multiple is not none %}<span class="{{ 'up' if e.result_eur >= 0 else 'down' }}">{{ "%+.1f"|format(e.r_multiple) }} R</span>{% else %}{{ "%.0f"|format(e.amount) }} €{% endif %}</span>
+    </div>
+  {% else %}<p class="muted">Archivio vuoto.</p>{% endfor %}
+</section>
+{% endblock %}

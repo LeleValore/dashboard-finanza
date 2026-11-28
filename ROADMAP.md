@@ -101,18 +101,18 @@ a essere spenta se non dimostra un vantaggio.
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 
-## Fase 6: Second brain
+## Fase 6: Second brain ✅
 
 Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuoi dati, non su impressioni.
 
-- [ ] 6.1 Archivio unico di tutte le operazioni, virtuali e reali, dall'idea all'esito
-- [ ] 6.2 Fotografia automatica del contesto a ogni operazione: regime, VIX, view, notizie, segnali
-- [ ] 6.3 Statistiche per strategia, orizzonte, regime, tipo di errore e colore del semaforo
-- [ ] 6.4 Ricerca nella memoria: operazioni simili, report e notizie dello stesso contesto
-- [ ] 6.5 Lezioni apprese: il tutor propone nuove regole con le prove, tu le approvi
-- [ ] 6.6 Memoria personale: profilo, punti deboli, obiettivi e lezioni usati in ogni consiglio
-- [ ] 6.7 Riaddestramento periodico: un nuovo modello sostituisce il vecchio solo se è migliore
-- [ ] 6.8 Controllo dei consigli passati: il tutor misura quanto aveva ragione
+- [x] 6.1 Archivio unico di tutte le operazioni, virtuali e reali, dall'idea all'esito (pagina Memoria)
+- [x] 6.2 Fotografia automatica del contesto a ogni operazione: regime, VIX, view, notizie, segnali; per i portafogli virtuali ricostruita dallo storico di quel giorno
+- [x] 6.3 Statistiche per strategia, orizzonte, regime, volatilità, tipo di errore, emozione e colore del semaforo
+- [x] 6.4 Ricerca nella memoria: operazioni simili con il loro esito e giorni con lo stesso regime con le notizie di allora, nell'app e nella chat
+- [x] 6.5 Lezioni apprese: con almeno 10 operazioni in un gruppo che va chiaramente peggio (t ≥ 2) il tutor propone una regola con i numeri; approvata, entra nel semaforo
+- [x] 6.6 Memoria personale: obiettivi, note, punti deboli, regole e lezioni usati in ogni risposta della chat
+- [x] 6.7 Riaddestramento periodico: ogni mese GitHub rifà la verifica del movimento atteso; uno sfidante sostituisce il modello in uso solo se vince nel 60% dei casi con margine
+- [x] 6.8 Controllo dei consigli passati: semaforo contro esiti, movimento atteso contro il giorno dopo, regime contro la volatilità del mese dopo
 
 **Controllo:** alla domanda "cosa è successo l'ultima volta in una situazione simile?" il tutor risponde citando operazioni vere, e ogni regola appresa mostra i numeri che la sostengono.
 

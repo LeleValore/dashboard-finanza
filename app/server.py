@@ -40,6 +40,7 @@ import events  # noqa: E402
 import journal  # noqa: E402
 import learning  # noqa: E402
 import market_history  # noqa: E402
+import memory  # noqa: E402
 import paper_portfolio  # noqa: E402
 import regime  # noqa: E402
 import risk_rules  # noqa: E402
@@ -219,14 +220,17 @@ def new_trade():
                     ticker, horizon, entry, stop, target, amount, form.get("reason", ""),
                     form.get("invalidation", ""), form.get("emotion", "calmo"), int(form.get("confidence", 3)),
                     status=action, virtual=form.get("real") != "on",
+                    strategy=form.get("strategy") if form.get("strategy") in journal.STRATEGIES else "altro",
                 )
                 flash(journal.sync())
                 return redirect(url_for("trade_detail", trade_id=trade["id"]))
-            evaluation = risk_rules.evaluate_trade(ticker, entry, stop, target, amount, horizon)
+            evaluation = memory.evaluate_with_rules(ticker, entry, stop, target, amount, horizon,
+                                                    form.get("emotion", "calmo"), form.get("strategy", "altro"))
         except ValueError as exc:
             error = str(exc)
     return render_template("new_trade.html", form=form, evaluation=evaluation, error=error,
-                           tickers=_known_tickers(), horizons=journal.HORIZONS, emotions=journal.EMOTIONS)
+                           tickers=_known_tickers(), horizons=journal.HORIZONS, emotions=journal.EMOTIONS,
+                           strategies=journal.STRATEGIES)
 
 
 @app.route("/suggerimento")
@@ -274,14 +278,38 @@ def trade_detail(trade_id: str):
         flash(journal.sync())
         return redirect(url_for("trade_detail", trade_id=trade_id))
     now = _open_trade_status(trade) if trade["status"] == "aperta" else None
-    return render_template("trade.html", trade=trade, now=now, exit_reasons=journal.EXIT_REASONS,
+    similar = memory.similar_trades(trade["ticker"], trade.get("context") or {}, trade["horizon"], exclude=trade_id)
+    return render_template("trade.html", trade=trade, now=now, similar=similar, exit_reasons=journal.EXIT_REASONS,
                            emotions=journal.EMOTIONS, today=datetime.date.today().isoformat())
 
 
 @app.route("/revisione")
 def weekly_review():
     days = request.args.get("giorni", 7, type=int)
-    return render_template("review.html", review=journal.review(max(1, min(days, 3650))))
+    return render_template("review.html", review=journal.review(max(1, min(days, 3650))),
+                           stats=memory.statistics(), candidates=memory.rule_candidates(),
+                           rules=memory.approved_rules(), check=memory.advice_check(),
+                           min_group=memory.MIN_GROUP)
+
+
+@app.route("/regole/<path:rule_id>", methods=["POST"])
+def rule_action(rule_id: str):
+    if request.form.get("action") == "approva":
+        flash("Regola approvata: il semaforo la userà da ora." if memory.approve_rule(rule_id) else "Regola non trovata.")
+    else:
+        memory.remove_rule(rule_id)
+        flash("Regola tolta.")
+    threading.Thread(target=journal.sync, daemon=True).start()
+    return redirect(url_for("weekly_review"))
+
+
+@app.route("/memoria", methods=["GET", "POST"])
+def personal_memory():
+    if request.method == "POST":
+        memory.save_profile(request.form.get("goals", ""), request.form.get("notes", ""))
+        flash(journal.sync())
+        return redirect(url_for("personal_memory"))
+    return render_template("memory.html", memory=memory.personal_memory(), archive=memory.archive()[:60])
 
 
 # ----------------------------------------------------------------------

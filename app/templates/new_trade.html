@@ -37,6 +37,9 @@
     <label>Obiettivo<input name="target" inputmode="decimal" value="{{ form.get('target', '') }}"></label>
     <label>Importo in euro<input name="amount" inputmode="decimal" value="{{ form.get('amount', '') }}" placeholder="vuoto = il massimo consigliato"></label>
   </div>
+  <label>Che tipo di operazione è
+    <select name="strategy">{% for st in strategies %}<option {{ 'selected' if form.get('strategy', 'altro') == st }}>{{ st }}</option>{% endfor %}</select>
+  </label>
   <label>Perché la fai<textarea name="reason" rows="2" placeholder="facoltativo">{{ form.get('reason', '') }}</textarea></label>
   <label>Cosa la renderebbe sbagliata<textarea name="invalidation" rows="2" placeholder="facoltativo, es. chiusura sotto la media a 50 giorni">{{ form.get('invalidation', '') }}</textarea></label>
   <div class="grid2">

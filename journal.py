@@ -19,6 +19,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import bank_views
 import events
 import regime
 import risk_rules
@@ -28,6 +29,8 @@ DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
 JOURNAL_DIR = DATA_DIR / "journal" / "trades"
 
 HORIZONS = ["breve", "medio", "lungo"]
+STRATEGIES = ["trend", "rimbalzo", "notizia o evento", "crescita", "accumulo di lungo periodo", "altro"]
+CONTEXT_NEWS = 3
 EMOTIONS = ["calmo", "fiducioso", "curioso", "ansioso", "euforico", "frustrato", "annoiato"]
 RISKY_EMOTIONS = {"ansioso", "euforico", "frustrato", "annoiato"}
 STATUSES = {"idea": "Idea", "aperta": "Aperta", "chiusa": "Chiusa", "scartata": "Scartata"}
@@ -64,6 +67,19 @@ def context_snapshot(ticker: str) -> dict:
         snapshot.update(move_day=forecast["move_giorno"], move_week=forecast["move_settimana"],
                         move_month=forecast["move_mese"], volatility_level=forecast["level"])
     snapshot["next_earnings"] = events.next_earnings(ticker)
+    close = risk_rules._load_close(ticker)
+    if close is not None and len(close) > 200:
+        snapshot["above_ma200"] = bool(close.iloc[-1] > close.iloc[-200:].mean())
+        snapshot["momentum_6m"] = float(close.iloc[-1] / close.iloc[-127] - 1)
+    try:
+        assets = bank_views.build_consensus()["assets"]
+        snapshot["bank_views"] = [f"{a['label']} {a['average']:+.1f}" for a in assets[:2] + assets[-2:]]
+    except Exception:
+        snapshot["bank_views"] = []
+    days = sorted((DATA_DIR / "days").glob("*.json"))
+    if days:
+        report = json.loads(days[-1].read_text(encoding="utf-8"))
+        snapshot["news"] = [item["title"] for item in report.get("high_priority", [])[:CONTEXT_NEWS]]
     return snapshot
 
 
@@ -87,10 +103,13 @@ def suggestion(ticker: str, horizon: str) -> dict | None:
 
 def new_trade(ticker: str, horizon: str, entry: float, stop: float, target: float | None, amount: float | None,
               reason: str, invalidation: str, emotion: str, confidence: int, status: str = "idea",
-              virtual: bool = True) -> dict:
-    """Registra un'idea o un'operazione aperta con il giudizio del semaforo."""
+              virtual: bool = True, strategy: str = "altro") -> dict:
+    """Registra un'idea o un'operazione aperta con il giudizio del semaforo, comprese le
+    regole che hai approvato nel second brain."""
+    import memory  # memory usa journal: l'import qui evita il ciclo
+
     ticker = ticker.strip().upper()
-    evaluation = risk_rules.evaluate_trade(ticker, entry, stop, target, amount, horizon)
+    evaluation = memory.evaluate_with_rules(ticker, entry, stop, target, amount, horizon, emotion, strategy)
     now = datetime.datetime.now()
     trade = {
         "id": f"{now:%Y%m%d-%H%M%S}-{re.sub(r'[^0-9A-Za-z.-]', '', ticker)}",
@@ -98,7 +117,7 @@ def new_trade(ticker: str, horizon: str, entry: float, stop: float, target: floa
         "ticker": ticker, "horizon": horizon, "virtual": virtual, "status": status,
         "entry": entry, "stop": stop, "target": target,
         "amount": evaluation["amount"], "max_amount": evaluation["max_amount"],
-        "reason": reason.strip(), "invalidation": invalidation.strip(),
+        "reason": reason.strip(), "invalidation": invalidation.strip(), "strategy": strategy,
         "emotion": emotion, "confidence": confidence,
         "light": evaluation["color"], "light_reasons": evaluation["reasons"],
         "risk_eur": evaluation["risk_eur"], "reward_risk": evaluation["reward_risk"],

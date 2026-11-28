@@ -42,6 +42,50 @@
 {% endif %}
 {% endfor %}
 
+<section class="card">
+  <h2>Regole dal tuo diario</h2>
+  {% for r in candidates %}
+    <p><strong>Proposta:</strong> {{ r.text }}<br><span class="muted">{{ r.evidence }}</span></p>
+    <form method="post" action="/regole/{{ r.id }}" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button name="action" value="approva" class="primary">Approva</button>
+    </form>
+  {% endfor %}
+  {% for r in rules %}
+    <div class="row"><span>✅ {{ r.text }}<br><span class="muted">{{ r.evidence }} · approvata il {{ r.approved }}</span></span>
+      <form method="post" action="/regole/{{ r.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="togli" class="link">Togli</button></form></div>
+  {% endfor %}
+  {% if not candidates and not rules %}<p class="muted">Il tutor propone una regola quando un gruppo di almeno {{ min_group }} operazioni chiuse va chiaramente peggio delle altre. Per ora non ce ne sono.</p>{% endif %}
+</section>
+
+{% if stats.total.count %}
+<section class="card">
+  <h2>Tutte le operazioni chiuse</h2>
+  <div class="row"><span>Operazioni</span><strong>{{ stats.total.count }}</strong></div>
+  <div class="row"><span>R medio</span><strong>{{ "%+.2f"|format(stats.total.avg_r) }}</strong></div>
+  <div class="row"><span>Risultato</span><strong class="{{ 'up' if stats.total.result_eur >= 0 else 'down' }}">{{ "%+.2f"|format(stats.total.result_eur) }} €</strong></div>
+  {% for key in ["strategy", "regime", "volatility"] %}{% set d = stats.dimensions[key] %}
+    <details><summary>Per {{ d.label }}</summary>
+      {% for g in d.groups %}<div class="row"><span>{{ g.name }} <span class="muted">({{ g.count }})</span></span><span>{{ "%.0f"|format(g.win_rate * 100) }}% · {{ "%+.2f"|format(g.avg_r) }} R</span></div>{% endfor %}
+    </details>
+  {% endfor %}
+  {% if stats.mistakes %}<details><summary>Quanto costa ogni errore</summary>
+    {% for m in stats.mistakes %}<div class="row"><span>{{ m.name }} <span class="muted">({{ m.count }})</span></span><span>{{ "%+.2f"|format(m.avg_r) }} R</span></div>{% endfor %}
+  </details>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Quanto aveva ragione il tutor</h2>
+  {% if check.light %}{% for g in check.light %}<div class="row"><span>{{ lights.get(g.name, "") }} Semaforo {{ g.name }} <span class="muted">({{ g.count }})</span></span><span>{{ "%.0f"|format(g.win_rate * 100) }}% in guadagno · {{ "%+.2f"|format(g.avg_r) }} R</span></div>{% endfor %}
+  <p class="muted">Se il semaforo funziona, le operazioni verdi vanno meglio delle gialle e delle rosse.</p>{% endif %}
+  {% if check.forecast %}<div class="row"><span>Movimento atteso rispettato <span class="muted">({{ check.forecast.cases }} previsioni)</span></span><span>{{ "%.0f"|format(check.forecast.inside * 100) }}% <span class="muted">atteso 68%</span></span></div>
+  <div class="row"><span>Giornate brutte</span><span>{{ "%.1f"|format(check.forecast.bad_days * 100) }}% <span class="muted">atteso 5%</span></span></div>{% endif %}
+  {% for r in check.regime %}<div class="row"><span>Volatilità del mese dopo in {{ r.regime }} <span class="muted">({{ r.days }} giorni)</span></span><span>{{ "%.0f"|format(r.vol * 100) }}%</span></div>{% endfor %}
+  {% if not check.light and not check.forecast and not check.regime %}<p class="muted">Servono qualche settimana di dati e le prime operazioni chiuse per confrontare le previsioni con i fatti.</p>{% endif %}
+</section>
+<p><a href="/memoria">Memoria e archivio →</a></p>
+
 {% if review.lessons %}
 <section class="card">
   <h2>Le tue lezioni</h2>

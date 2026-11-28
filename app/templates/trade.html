@@ -13,7 +13,7 @@
   <div class="row"><span>Rischio a stop</span><strong>{{ "%.2f"|format(trade.risk_eur) if trade.risk_eur is not none else "–" }} €</strong></div>
   {% if trade.reason %}<p><strong>Perché:</strong> {{ trade.reason }}</p>{% endif %}
   {% if trade.invalidation %}<p><strong>Sbagliata se:</strong> {{ trade.invalidation }}</p>{% endif %}
-  <p class="muted">Emozione: {{ trade.emotion }} · fiducia {{ trade.confidence }}/5</p>
+  <p class="muted">Tipo: {{ trade.strategy or "altro" }} · emozione: {{ trade.emotion }} · fiducia {{ trade.confidence }}/5</p>
   {% if trade.light_reasons %}<details><summary>Cosa diceva il semaforo</summary><ul>{% for r in trade.light_reasons %}<li>{{ r }}</li>{% endfor %}</ul></details>{% endif %}
   {% set c = trade.context %}
   <details><summary>Il mercato in quel momento</summary>
@@ -22,9 +22,24 @@
       <li>VIX: {{ "%.1f"|format(c.vix) if c.vix else "–" }}</li>
       {% if c.move_day %}<li>Movimento atteso: ±{{ "%.1f"|format(c.move_day * 100) }}% al giorno, ±{{ "%.1f"|format(c.move_month * 100) }}% al mese ({{ c.volatility_level }})</li>{% endif %}
       <li>Prossimi conti: {{ c.next_earnings or "–" }}</li>
+      {% if c.above_ma200 is defined %}<li>Trend: {{ "sopra" if c.above_ma200 else "sotto" }} la media a 200 giorni, 6 mesi {{ "%+.1f"|format(c.momentum_6m * 100) }}%</li>{% endif %}
+      {% if c.bank_views %}<li>View delle banche: {{ c.bank_views | join(", ") }}</li>{% endif %}
+      {% for n in c.news or [] %}<li>Notizia: {{ n }}</li>{% endfor %}
     </ul>
   </details>
 </section>
+
+{% if similar %}
+<section class="card">
+  <h2>Situazioni simili</h2>
+  {% for t in similar %}
+    <a class="row" href="/diario/{{ t.id }}">
+      <span>{{ lights[t.light] }} <strong>{{ t.ticker }}</strong> <span class="muted">{{ t.created[:10] }} · {{ (t.context or {}).regime or "" }}</span></span>
+      <span>{% if t.status == "chiusa" %}<span class="{{ 'up' if t.result_eur >= 0 else 'down' }}">{{ "%+.1f"|format(t.r_multiple) }} R</span>{% else %}<span class="pill neutral">{{ statuses[t.status] }}</span>{% endif %}</span>
+    </a>
+  {% endfor %}
+</section>
+{% endif %}
 
 {% if now %}
 <section class="card">
