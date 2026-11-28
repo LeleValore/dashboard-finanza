@@ -58,7 +58,7 @@ a essere spenta se non dimostra un vantaggio.
 
 - [x] 2.1 Previsione della volatilità per ogni strumento: GARCH, che batte la volatilità storica nel 97% degli strumenti dal 2018; collegata al semaforo
 - [x] 2.2 Regime di mercato: risk-on, neutrale, risk-off da 7 segnali con soglie fisse; in risk-off dal 2008 volatilità del mese dopo 30% contro 13% in risk-on
-- [ ] 2.3 Esposizione adattata al regime, confrontata con il nucleo semplice
+- [x] 2.3 Esposizione adattata al regime, confrontata con il nucleo semplice: azioni del nucleo al 100/75/50% a fine mese; dal 2005 calo massimo −21% contro −30% di un nucleo fisso con la stessa esposizione media e lo stesso rendimento netto; dal 2014 costa 0,9 punti l'anno
 - [ ] 2.4 Rischio del portafoglio: perdita in una giornata brutta e correlazioni tra le posizioni
 - [ ] 2.5 Prova di stress: il portafoglio di oggi nelle crisi del 2008, 2020 e 2022
 - [ ] 2.6 Rischio da eventi: dati macro in arrivo e date dei conti trimestrali

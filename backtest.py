@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 import market_history
+import regime
 import tax_rules
 from risk_rules import PROFILE
 
@@ -35,6 +36,8 @@ TREND_DAYS = 200
 VIX_ALERT = 30
 VOL_TARGET = 0.10
 OUT_OF_SAMPLE_START = "2018-01-01"
+# Quota della parte azionaria in ogni regime, fissata prima di guardare i risultati.
+REGIME_SCALE = {"risk-on": 1.0, "neutrale": 0.75, "risk-off": 0.5}
 FREQUENCIES = {"giornaliera": "D", "settimanale": "W-FRI", "mensile": "ME"}
 
 
@@ -166,6 +169,17 @@ def core_with_equity_scale(scale: pd.Series) -> pd.DataFrame:
     return frame
 
 
+def regime_scale(index: pd.DatetimeIndex, on_change: bool) -> pd.Series:
+    """Esposizione azionaria decisa dal regime: a fine mese, oppure anche nel giorno
+    in cui il regime cambia."""
+    regimes = regime.classify(regime.signals())["regime"].reindex(index).ffill().dropna()
+    dates = rebalance_dates(index, "ME")
+    if on_change:
+        changes = regimes.index[regimes != regimes.shift()]
+        dates = dates.union(changes)
+    return regimes.reindex(dates).dropna().map(REGIME_SCALE)
+
+
 def single_asset_targets(ticker: str, exposure: pd.Series) -> pd.DataFrame:
     return pd.DataFrame({ticker: exposure, "CASH": 1 - exposure})
 
@@ -184,6 +198,8 @@ def core_strategies(returns: pd.DataFrame, prices: pd.DataFrame, vix: pd.Series)
             (vix.reindex(months).ffill() < VIX_ALERT).astype(float) * 0.5 + 0.5
         ),
         "Nucleo + target volatilità": core_with_equity_scale((VOL_TARGET / core_vol).clip(upper=1.0)),
+        "Nucleo + regime, mensile": core_with_equity_scale(regime_scale(index, on_change=False)),
+        "Nucleo + regime, al cambio": core_with_equity_scale(regime_scale(index, on_change=True)),
     }
 
 
@@ -241,10 +257,18 @@ def run_all() -> pd.DataFrame:
     core = {ticker: weight * allocation["lungo"] for ticker, weight in CORE_WEIGHTS.items()}
     total = pd.DataFrame({**core, "QQQ": growth, "BTC-USD": crypto * trend, "CASH": crypto * (1 - trend)},
                          index=trend.index)
+    scale = regime_scale(index, on_change=False)
+    with_regime = total.reindex(total.index.union(scale.index)).ffill().dropna()
+    scale = scale.reindex(with_regime.index).ffill()
+    for ticker in EQUITIES:
+        released = with_regime[ticker] * (1 - scale)
+        with_regime[ticker] -= released
+        with_regime["CASH"] += released
     portfolios = {
         "Nucleo": fixed_targets(index, CORE_WEIGHTS),
         "70/20/10 sempre investito": fixed_targets(index, {**core, "QQQ": growth, "BTC-USD": crypto}),
         "70/20/10 con filtro BTC": total,
+        "70/20/10 con filtro BTC + regime sul nucleo": with_regime,
     }
     rows += run_block("Portafoglio", portfolios, returns, ETF_COST)
     return pd.DataFrame(rows)
