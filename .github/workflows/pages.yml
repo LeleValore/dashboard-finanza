@@ -41,6 +41,14 @@ jobs:
           DATA_DIR: data
         run: python3 generate_report.py --no-browser
 
+      - name: Avvisi del mattino su Telegram
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DATA_DIR: data
+        run: python3 alerts.py --giornaliero
+
       - name: Salva lo storico nel repository privato
         if: always()
         working-directory: data
@@ -49,7 +57,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || git commit -m "Storico $(date -u +%F)"
-          git push
+          git pull --rebase -q && git push
 
       - name: Prepara pagina per GitHub Pages
         run: |
