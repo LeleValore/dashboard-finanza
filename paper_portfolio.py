@@ -7,6 +7,8 @@ paper/: portfolio.json (posizioni), trades.csv (operazioni), history.csv (valore
 
 Regole: nucleo 70% e crescita 20% si rivedono una volta al mese, BTC 10% una volta a
 settimana, solo se sopra la media a 200 giorni (altrimenti quella quota resta liquida).
+La parte azionaria del nucleo segue il regime di mercato (backtest.REGIME_SCALE): 100%
+in risk-on, 75% in neutrale, 50% in risk-off; la quota tolta resta liquida.
 Un'operazione parte solo se sposta più di REBALANCE_BAND del patrimonio: con importi
 così piccoli la commissione fissa consumerebbe il rendimento. Si assume la possibilità
 di comprare frazioni di quota, che non tutti i broker offrono.
@@ -24,6 +26,7 @@ import pandas as pd
 import yfinance as yf
 
 import market_history
+import regime
 import tax_rules
 from risk_rules import HISTORY_FILE, PROFILE
 
@@ -42,6 +45,9 @@ CORE_WEIGHT = PROFILE["allocation"]["lungo"]
 GROWTH_WEIGHT = PROFILE["allocation"]["medio"]
 CRYPTO_WEIGHT = PROFILE["allocation"]["breve"]
 CORE_POSITIONS = {"VWCE.DE": 0.60, "EUNH.DE": 0.25, "4GLD.DE": 0.15}
+CORE_EQUITIES = {"VWCE.DE"}
+# Stessi valori di backtest.REGIME_SCALE, verificati dal 2005 (punto 2.3 della roadmap).
+REGIME_SCALE = {"risk-on": 1.0, "neutrale": 0.75, "risk-off": 0.5}
 CRYPTO_TICKER = "BTC-USD"
 BENCHMARK = "VWCE.DE"
 GROWTH_POSITIONS = 5
@@ -235,9 +241,16 @@ def update_portfolio(screened: list[dict]) -> dict | None:
         state["stamp_duty"] += stamp
         growth = _select_growth(state, screened)
         previous_growth = set(state.get("growth", []))
-        targets = {t: w * CORE_WEIGHT for t, w in CORE_POSITIONS.items()}
+        try:
+            state_regime = regime.current()["regime"]
+        except Exception as exc:
+            print(f"⚠️  regime non disponibile ({exc}), nucleo pieno")
+            state_regime = "risk-on"
+        scale = REGIME_SCALE[state_regime]
+        targets = {t: w * CORE_WEIGHT * (scale if t in CORE_EQUITIES else 1.0) for t, w in CORE_POSITIONS.items()}
         targets.update({t: GROWTH_WEIGHT / len(growth) for t in growth})
-        _apply_targets(state, targets, set(targets) | previous_growth, prices, today.isoformat(), "revisione mensile")
+        _apply_targets(state, targets, set(targets) | previous_growth, prices, today.isoformat(),
+                       f"revisione mensile, regime {state_regime}")
         state["growth"] = growth
         state["last_monthly"] = month
 
