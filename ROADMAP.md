@@ -67,14 +67,16 @@ a essere spenta se non dimostra un vantaggio.
 
 ## Fase 3: Modelli di segnale
 
-- [ ] 3.1 Dataset di variabili senza informazioni dal futuro
-- [ ] 3.2 Etichette a tripla barriera: obiettivo, stop o scadenza
-- [ ] 3.3 Regressione multinomiale con validazione walk-forward
-- [ ] 3.4 LightGBM come sfidante
+- [x] 3.1 Dataset di variabili senza informazioni dal futuro: 59.000 righe settimanali su 49 strumenti (signals_dataset.py)
+- [x] 3.2 Etichette a tripla barriera: obiettivo, stop o scadenza, con stop a 1 movimento atteso e obiettivo a 2
+- [x] 3.3 Regressione multinomiale con validazione walk-forward dal 2012: previsioni migliori del caso, ma non batte le regole semplici a parità di filtro sui costi
+- [x] 3.4 Gradient boosting come sfidante (versione di scikit-learn, stesso algoritmo di LightGBM): fa peggio della regressione
 - [ ] 3.5 Timestral e modelli simili come sfidanti
-- [ ] 3.6 Probabilità calibrate: un 60% deve verificarsi circa 6 volte su 10
+- [x] 3.6 Probabilità calibrate: errore medio sotto il 2% dove cade la maggior parte delle previsioni, troppo sicure agli estremi; la ricalibrazione isotonica peggiora e non si usa
 
 **Controllo:** almeno un modello batte le regole semplici fuori campione, al netto dei costi. Se nessuno ci riesce, restano le regole semplici.
+
+**Esito finora (28/11/2026):** nessun modello batte le regole semplici; restano le regole semplici, in attesa del test di Timestral (3.5). Lezione principale: con posizioni da 100 € la commissione fissa rende in perdita quasi tutte le operazioni a una settimana.
 
 ## Fase 4: Strategie per orizzonte
 
