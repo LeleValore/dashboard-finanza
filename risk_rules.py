@@ -51,7 +51,9 @@ def is_crypto(ticker: str) -> bool:
 def round_trip_cost(ticker: str, amount: float) -> float:
     """Costo di acquisto più vendita in euro."""
     costs = PROFILE["costs"]
-    return amount * costs["crypto_commission"] * 2 if is_crypto(ticker) else costs["commission_eur"] * 2
+    if is_crypto(ticker):
+        return (costs["commission_eur"] + amount * costs["crypto_spread"]) * 2
+    return costs["commission_eur"] * 2
 
 
 def max_amount(capital: float, entry: float, stop: float, horizon: str) -> float:

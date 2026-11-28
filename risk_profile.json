@@ -7,5 +7,6 @@
   "max_position": {"lungo": 0.50, "medio": 0.10, "breve": 0.10},
   "min_reward_risk": 2.0,
   "alert_vix": 30,
-  "costs": {"commission_eur": 1.0, "crypto_commission": 0.0025, "rebalance_band": 0.02}
+  "broker": "Trade Republic",
+  "costs": {"commission_eur": 1.0, "savings_plan_eur": 0.0, "crypto_spread": 0.0025, "rebalance_band": 0.02}
 }

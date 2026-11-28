@@ -117,6 +117,7 @@ PORTFOLIO_INSTRUMENTS = {
     "Azionario globale (UCITS VWCE)": "VWCE.DE",
     "Titoli di Stato euro (UCITS EUNH)": "EUNH.DE",
     "Oro (ETC Xetra-Gold)": "4GLD.DE",
+    "Nasdaq 100 (UCITS SXRV)": "SXRV.DE",
 }
 
 NEWS_FEEDS = {
@@ -1046,7 +1047,7 @@ def render_risk_section(risk: dict | None, stress: list[dict], earnings: list[di
     </section>"""
 
 
-def render_paper_section(summary: dict | None) -> str:
+def render_paper_section(summary: dict | None, alternatives: list[dict] | None = None) -> str:
     """Valore del portafoglio virtuale, posizioni e ultime operazioni."""
     if summary is None:
         return ""
@@ -1061,6 +1062,12 @@ def render_paper_section(summary: dict | None) -> str:
         f"<td>{float(t['amount_eur']):.2f} €</td><td>{html.escape(t['reason'])}</td></tr>"
         for t in summary["trades"]
     )
+    variants = "".join(
+        f"<li>Variante {html.escape(a['variant'])} (Nasdaq 100 al posto della rotazione), dal {html.escape(a['started'])}: "
+        f"{a['value']:.2f} € ({a['value'] / paper_portfolio.STARTING_CAPITAL - 1:+.2%}), commissioni {a['commissions']:.2f} €</li>"
+        for a in alternatives or []
+    )
+    variants_html = f'<ul class="bank-risks">{variants}</ul>' if variants else ""
     return f"""
     <section>
       <h2>🧪 Portafoglio virtuale</h2>
@@ -1070,6 +1077,7 @@ def render_paper_section(summary: dict | None) -> str:
         <div class="card"><div class="card-name">Azionario globale (confronto)</div><div class="card-price">{summary['benchmark']:.2f} €</div><div class="card-change">{benchmark_gain * 100:+.2f}%</div></div>
         <div class="card"><div class="card-name">Liquidità</div><div class="card-price">{summary['cash']:.2f} €</div></div>
       </div>
+      {variants_html}
       <div class="views-scroll">
         <table class="views-table">
           <thead><tr><th>Posizione</th><th>Valore</th><th>Peso</th></tr></thead>
@@ -1188,6 +1196,7 @@ def render_html(
     volatility_rows: list[dict],
     regime_state: dict | None,
     risk_html: str,
+    paper_alternatives: list[dict],
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1206,7 +1215,7 @@ def render_html(
 
     views_html = render_views_section(consensus)
     growth_html = render_growth_section(growth_rows, consensus["themes"])
-    paper_html = render_paper_section(paper_summary)
+    paper_html = render_paper_section(paper_summary, paper_alternatives)
     volatility_html = render_volatility_section(volatility_rows, paper_summary)
     regime_html = render_regime_section(regime_state)
     status_html = render_status_section(system_status)
@@ -1721,6 +1730,8 @@ def main():
 
     print("[10/11] Portafoglio virtuale...")
     paper_summary = paper_portfolio.update_portfolio(growth_rows)
+    paper_alternatives = [summary for variant in paper_portfolio.VARIANTS if variant != "principale"
+                          if (summary := paper_portfolio.update_portfolio(growth_rows, variant))]
     if paper_summary:
         print(f"      valore {paper_summary['value']:.2f} €, confronto {paper_summary['benchmark']:.2f} €")
     risk, stress, held = None, [], set()
@@ -1749,7 +1760,7 @@ def main():
         print("      ⚠️  SITE_PASSWORD non impostata: il report NON è protetto da password")
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
-        growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html,
+        growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

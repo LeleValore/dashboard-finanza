@@ -39,7 +39,7 @@ RESULTS_FILE = DATA_DIR / "strategies" / "results.csv"
 CAPITAL = float(PROFILE["starting_capital_eur"])
 ALLOCATION = PROFILE["allocation"]
 COMMISSION = PROFILE["costs"]["commission_eur"]
-CRYPTO_COMMISSION = PROFILE["costs"]["crypto_commission"]
+CRYPTO_SPREAD = PROFILE["costs"]["crypto_spread"]
 SPREAD = 0.001
 BROKERS = {"broker 1 €": COMMISSION, "broker 0 €": 0.0}
 
@@ -107,7 +107,7 @@ def equal_weight_targets(prices: pd.DataFrame, frequency: str) -> pd.DataFrame:
 def per_trade_cost(position_eur: float, commission: float, crypto: bool) -> float:
     """Costo per euro scambiato, una sola direzione, come lo vuole backtest.simulate."""
     if crypto:
-        return CRYPTO_COMMISSION + SPREAD / 2
+        return commission / position_eur + CRYPTO_SPREAD + SPREAD / 2
     return commission / position_eur + SPREAD / 2
 
 
@@ -130,7 +130,9 @@ def run(name: str, horizon: str, broker: str, targets: pd.DataFrame, returns: pd
 def short_term(broker: str, commission: float) -> tuple[list[dict], dict]:
     prices = _prices(CRYPTO, "BTC-USD")
     returns = _returns(prices)
-    cost = per_trade_cost(CAPITAL * ALLOCATION["breve"] / CRYPTO_PICKS, commission, crypto=True)
+    # BTC da solo occupa tutta la quota a breve, la rotazione la divide tra CRYPTO_PICKS posizioni
+    single = per_trade_cost(CAPITAL * ALLOCATION["breve"], commission, crypto=True)
+    rotation = per_trade_cost(CAPITAL * ALLOCATION["breve"] / CRYPTO_PICKS, commission, crypto=True)
     strategies = {
         "BTC sempre investito": backtest.fixed_targets(returns.index, {"BTC-USD": 1.0}, "W-FRI"),
         "BTC sopra la media 200 (attuale)": backtest.single_asset_targets(
@@ -140,6 +142,7 @@ def short_term(broker: str, commission: float) -> tuple[list[dict], dict]:
     }
     rows, series = [], {}
     for name, targets in strategies.items():
+        cost = rotation if name.startswith("rotazione") else single
         row, net = run(name, "breve", broker, targets.loc[targets.index >= returns.index[TREND_DAYS]], returns, cost)
         rows.append(row)
         series[name] = net

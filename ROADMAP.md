@@ -47,7 +47,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 1.1 Profilo di rischio in un unico file di configurazione
 - [x] 1.2 Calcolo automatico della dimensione di ogni operazione
 - [x] 1.3 Avvisi al raggiungimento della perdita giornaliera, settimanale e mensile massima
-- [x] 1.4 Tasse italiane e commissioni nel backtest e nel portafoglio virtuale (commissione fissa di 1 € finché non scegli il broker)
+- [x] 1.4 Tasse italiane e commissioni nel backtest e nel portafoglio virtuale (Trade Republic: 1 € a ordine, piano di accumulo sugli ETF gratuito, BTC 1 € più spread)
 - [x] 1.5 Ripristino del calendario economico con una fonte accessibile (Forex Factory, riserva Myfxbook)
 - [x] 1.6 Stato del sistema nel report: ogni fonte con il suo esito
 - [x] 1.7 Semaforo da terminale per valutare un'operazione
@@ -80,10 +80,10 @@ a essere spenta se non dimostra un vantaggio.
 
 ## Fase 4: Strategie per orizzonte ✅
 
-- [x] 4.1 Breve: resta BTC sopra la media a 200 giorni (calo massimo −70% contro −83%); escluse la rotazione settimanale tra crypto (38% netto contro 55% di BTC sempre investito, per le tasse) e le operazioni settimanali su azioni (le commissioni le rendono in perdita)
+- [x] 4.1 Breve: resta BTC sopra la media a 200 giorni (38% netto contro 55% di BTC sempre investito, ma calo massimo −72% contro −83%); escluse la rotazione settimanale tra crypto (2,5% netto con i costi di Trade Republic) e le operazioni settimanali su azioni (le commissioni le rendono in perdita)
 - [x] 4.2 Medio: rotazione mensile tra le 5 aziende più forti a 6 mesi, che si tengono finché restano tra le prime 10; con broker da 1 € rende quanto il Nasdaq 100, con broker da 0 € di più (numeri ottimistici: aziende scelte col senno di poi)
 - [x] 4.3 Lungo: nucleo con regime e piano di accumulo; con commissione fissa conviene comprare un solo ETF al mese, il più sottopesato
-- [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 11,9% netto con broker da 1 € e 15,3% con broker da 0 €, calo massimo sotto il 20%
+- [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 12,1% netto con Trade Republic, calo massimo −20%; la variante con il Nasdaq 100 al posto della rotazione fa 12,5% e gira in parallelo nel portafoglio virtuale
 
 **Controllo:** ogni strategia ha un'aspettativa positiva dopo costi e tasse, altrimenti viene esclusa.
 

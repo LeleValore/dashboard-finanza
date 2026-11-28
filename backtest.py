@@ -109,8 +109,11 @@ def simulate(returns: pd.DataFrame, targets: pd.DataFrame, cost: float,
         value = holdings.sum()
         if date in decisions:
             wanted = decisions[date] * value
-            trade = float(np.abs(wanted - holdings).sum()) / 2 / value
+            changes = np.abs(wanted - holdings) / value
+            trade = float(changes.sum()) / 2
             traded += trade
+            # si paga su ogni titolo comprato o venduto, non sulla liquidità
+            charged = float(changes.sum() - changes[cash_column])
             tax = 0.0
             if taxed:
                 for i, ticker in enumerate(columns):
@@ -119,7 +122,7 @@ def simulate(returns: pd.DataFrame, targets: pd.DataFrame, cost: float,
                         share = sold / holdings[i]
                         tax += ledger.realize(ticker, sold - basis[i] * share, date.year)
                         basis[i] -= basis[i] * share
-            value = value * (1 - trade * cost * 2) - tax
+            value = value * (1 - charged * cost) - tax
             bought = np.maximum(decisions[date] * value - holdings, 0)
             holdings = decisions[date] * value
             basis = np.minimum(basis + bought, holdings) if taxed else holdings.copy()

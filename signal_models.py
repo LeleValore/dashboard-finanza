@@ -59,7 +59,7 @@ def cost_share(data: pd.DataFrame, position: float) -> pd.Series:
     """Costo di andata e ritorno in percentuale dell'importo."""
     costs = PROFILE["costs"]
     fixed = 2 * costs["commission_eur"] / position + SPREAD
-    crypto = 2 * costs["crypto_commission"] + SPREAD
+    crypto = 2 * costs["commission_eur"] / position + 2 * costs["crypto_spread"] + SPREAD
     return pd.Series(np.where(data["asset_class"] == "crypto", crypto, fixed), index=data.index)
 
 
