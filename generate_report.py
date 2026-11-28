@@ -38,6 +38,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 import bank_views
 import events
+import forex
 import growth_screener
 import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
 import market_history
@@ -735,13 +736,14 @@ def render_index_card(idx: dict) -> str:
         </div>"""
 
     direction = "up" if idx["change"] >= 0 else "down"
+    decimals = 4 if abs(idx["price"]) < 10 else 2  # cambi e crypto da pochi centesimi
     arrow = "▲" if idx["change"] >= 0 else "▼"
     sign = "+" if idx["change"] >= 0 else ""
     return f"""
         <div class="card">
           <div class="card-name">{html.escape(idx['name'])}</div>
-          <div class="card-price">{idx['price']:,.2f}</div>
-          <div class="card-change {direction}"><span class="arrow">{arrow}</span>{sign}{idx['change']:,.2f} ({sign}{idx['change_pct']:.2f}%)</div>
+          <div class="card-price">{idx['price']:,.{decimals}f}</div>
+          <div class="card-change {direction}"><span class="arrow">{arrow}</span>{sign}{idx['change']:,.{decimals}f} ({sign}{idx['change_pct']:.2f}%)</div>
         </div>"""
 
 
@@ -965,7 +967,7 @@ def render_volatility_section(rows: list[dict], paper_summary: dict | None) -> s
     if not rows:
         return ""
     held = [p["ticker"] for p in paper_summary["positions"]] if paper_summary else []
-    order = [*held, *PORTFOLIO_INSTRUMENTS.values(), *DIGITAL_ASSETS.values(), *INDICES.values()]
+    order = [*held, *PORTFOLIO_INSTRUMENTS.values(), *DIGITAL_ASSETS.values(), *INDICES.values(), *forex.PAIRS.values()]
     by_ticker = {row["ticker"]: row for row in rows}
     body = ""
     for ticker in dict.fromkeys(order):
@@ -1197,11 +1199,13 @@ def render_html(
     regime_state: dict | None,
     risk_html: str,
     paper_alternatives: list[dict],
+    currencies: list[dict],
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
     commodities_html = "\n".join(render_index_card(c) for c in commodities)  # NUOVO
     digital_assets_html = "\n".join(render_index_card(d) for d in digital_assets)  # NUOVO
+    currencies_html = "\n".join(render_index_card(c) for c in currencies)
 
     bank_html = ""  # NUOVO
     if bank_reports:
@@ -1269,6 +1273,13 @@ def render_html(
     <section>
       <h2>Digital Asset</h2>
       <div class="grid">{digital_assets_html}
+      </div>
+    </section>
+
+    <section>
+      <h2>Valute</h2>
+      <p class="search-hint">Solo informazione: muovono il valore in euro delle posizioni in dollari. Nessuna regola semplice ha guadagnato sulle valute dal 2005 al netto dei costi dei CFD (forex.py), quindi il tutor non dà segnali sul forex.</p>
+      <div class="grid">{currencies_html}
       </div>
     </section>
 {paper_html}
@@ -1659,6 +1670,7 @@ def main():
     indices = fetch_quotes(INDICES)
     commodities = fetch_quotes(COMMODITIES)
     digital_assets = fetch_quotes(DIGITAL_ASSETS)  # NUOVO
+    currencies = fetch_quotes(forex.PAIRS)
     ok_indices = sum(1 for i in indices if not i["error"])
     ok_commodities = sum(1 for c in commodities if not c["error"])
     ok_digital_assets = sum(1 for d in digital_assets if not d["error"])
@@ -1705,7 +1717,9 @@ def main():
 
     print("[8/11] Storico prezzi e indicatori di rischio...")
     tracked = {**INDICES, **COMMODITIES, **DIGITAL_ASSETS, **RISK_INDICATORS, **PORTFOLIO_INSTRUMENTS,
-               **growth_screener.tracked_companies()}
+               **forex.PAIRS, **growth_screener.tracked_companies()}
+    # lo stesso ticker sotto due nomi (EUR/USD) verrebbe scaricato e scritto due volte in parallelo
+    tracked = {name: ticker for ticker, name in {t: n for n, t in tracked.items()}.items()}
     saved_tickers = market_history.update_price_history(tracked)
     print(f"      {saved_tickers}/{len(tracked)} ticker aggiornati")
     volatility_rows = volatility.forecast_all(tracked)
@@ -1748,7 +1762,7 @@ def main():
     risk_html = render_risk_section(risk, stress, events.upcoming_earnings(), events.upcoming_macro(), held)
 
     system_status = build_system_status(
-        indices + commodities + digital_assets, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
+        indices + commodities + digital_assets + currencies, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
         bank_views.count_pending_documents(), saved_tickers, len(tracked), growth_rows, paper_summary,
         volatility_rows, regime_state, risk, earnings_found, len(companies),
     )
@@ -1761,6 +1775,7 @@ def main():
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
         growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
+        currencies,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

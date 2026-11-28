@@ -59,6 +59,8 @@ def load_returns(ticker: str) -> pd.Series | None:
     frame = pd.read_csv(path, index_col="Date", parse_dates=True)
     prices = frame["Adj Close"].fillna(frame["Close"]) if "Adj Close" in frame else frame["Close"]
     prices = prices[prices > 0].dropna()
+    if ticker.endswith("=X"):
+        prices = market_history.remove_spikes(prices)
     return np.log(prices).diff().dropna()
 
 

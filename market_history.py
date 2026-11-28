@@ -15,6 +15,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pandas as pd
 import yfinance as yf
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
@@ -24,10 +25,26 @@ PRICE_COLUMNS = ["Open", "High", "Low", "Close", "Adj Close", "Volume"]
 MAX_WORKERS = 8
 FETCH_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 2
+# Un giorno è un errore dei dati se si muove più di SPIKE_MOVES volte il movimento tipico
+# e il giorno dopo torna quasi al punto di partenza (resta meno di SPIKE_KEEP del salto).
+SPIKE_MOVES = 8
+SPIKE_KEEP = 0.3
 
 
 def _ticker_filename(ticker: str) -> str:
     return re.sub(r"[^A-Za-z0-9.-]+", "_", ticker).strip("_") + ".csv"
+
+
+def remove_spikes(prices: pd.Series) -> pd.Series:
+    """Toglie i picchi isolati di Yahoo Finance, come l'EUR/USD a +17% l'8 dicembre 2008
+    e di nuovo a posto il giorno dopo. I salti veri restano: dopo un vero shock il
+    prezzo non torna indietro il giorno successivo. Da usare solo sulle valute: su azioni
+    e crypto un crollo seguito da un rimbalzo è normale (marzo 2020)."""
+    returns = prices.pct_change()
+    typical = returns.abs().rolling(60, min_periods=20).median().shift(1)
+    back = prices.shift(-1) / prices.shift(1) - 1
+    spikes = (returns.abs() > SPIKE_MOVES * typical) & (back.abs() < SPIKE_KEEP * returns.abs())
+    return prices.mask(spikes).ffill()
 
 
 def fetch_history(ticker: str, **kwargs):

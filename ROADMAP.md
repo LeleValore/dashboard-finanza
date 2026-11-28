@@ -84,6 +84,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 4.2 Medio: rotazione mensile tra le 5 aziende più forti a 6 mesi, che si tengono finché restano tra le prime 10; con broker da 1 € rende quanto il Nasdaq 100, con broker da 0 € di più (numeri ottimistici: aziende scelte col senno di poi)
 - [x] 4.3 Lungo: nucleo con regime e piano di accumulo; con commissione fissa conviene comprare un solo ETF al mese, il più sottopesato
 - [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 12,1% netto con Trade Republic, calo massimo −20%; la variante con il Nasdaq 100 al posto della rotazione fa 12,5% e gira in parallelo nel portafoglio virtuale
+- [x] 4.5 Forex: trend e momentum su 9 coppie, in acquisto e in vendita, con costi da CFD: nessun guadagno dal 2005 (paniere −2,4% l'anno netto, circa zero anche senza finanziamento); escluso come strategia, le valute restano nel report come informazione
 
 **Controllo:** ogni strategia ha un'aspettativa positiva dopo costi e tasse, altrimenti viene esclusa.
 
