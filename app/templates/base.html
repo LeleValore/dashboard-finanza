@@ -19,6 +19,8 @@
   <a href="/operazione" class="{{ 'active' if request.endpoint == 'new_trade' }}">Nuova</a>
   <a href="/diario" class="{{ 'active' if request.endpoint in ('diary', 'trade_detail') }}">Diario</a>
   <a href="/revisione" class="{{ 'active' if request.endpoint == 'weekly_review' }}">Revisione</a>
+  <a href="/chat" class="{{ 'active' if request.endpoint == 'chat' }}">Chat</a>
+  <a href="/impara" class="{{ 'active' if request.endpoint in ('lessons', 'lesson') }}">Impara</a>
 </nav>
 {% endif %}
 <main class="wrap">

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+<h1>Chat con il tutor</h1>
+{% if not configured %}<p class="alert negative">Manca la chiave Claude: aggiungi ANTHROPIC_API_KEY al file .env e riavvia l'app.</p>{% endif %}
+
+{% for m in messages %}
+  <div class="bubble {{ m.role }}">
+    {% if m.role == "user" %}{{ m.text }}{% else %}{{ m.text | testo }}
+      {% if m.tools %}<div class="muted">Dati consultati: {{ m.tools | unique | join(", ") }}</div>{% endif %}
+    {% endif %}
+  </div>
+{% else %}
+  <section class="card">
+    <p>Chiedimi del mercato, di un titolo, di un'idea di operazione o dei tuoi risultati. Per esempio:</p>
+    <ul class="plain">
+      <li>«Com'è il mercato oggi e cosa significa per me?»</li>
+      <li>«Vorrei comprare NVDA a 150 con stop a 135, che ne pensi?»</li>
+      <li>«Cosa dicono le banche sull'oro?»</li>
+      <li>«Che errori ho fatto nell'ultimo mese?»</li>
+    </ul>
+  </section>
+{% endfor %}
+<span id="fine"></span>
+
+<form method="post" class="card chat-form" id="chat-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <textarea name="question" rows="2" placeholder="Scrivi una domanda" required></textarea>
+  <div class="buttons">
+    <button class="primary" id="chat-send">Invia</button>
+  </div>
+</form>
+<form method="post" action="/chat/nuova"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Nuova conversazione</button></form>
+<p class="muted">Il tutor usa i dati del progetto ma può sbagliare: controlla sempre con il semaforo e il report. Ogni domanda costa una frazione di centesimo di credito Claude.</p>
+{% endblock %}

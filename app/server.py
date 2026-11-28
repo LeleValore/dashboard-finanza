@@ -4,7 +4,7 @@ App del tutor (fase 5): sito privato da aprire nel browser o da aggiungere alla 
 Home di iPhone e Mac. Usa la stessa logica di terminale e report (risk_rules, journal,
 regime, events): l'app mostra e raccoglie, non decide nulla di diverso.
 
-Pagine: Oggi, Nuova operazione (scheda e semaforo), Diario, Revisione.
+Pagine: Oggi, Nuova operazione (scheda e semaforo), Diario, Revisione, Chat.
 
 Uso:
     ./app.sh imposta-password     # una volta, per scegliere la password
@@ -19,14 +19,18 @@ import csv
 import datetime
 import getpass
 import hmac
+import html
 import json
+import re
 import os
 import secrets
 import sys
+import threading
 import time
 from pathlib import Path
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,10 +38,14 @@ sys.path.insert(0, str(ROOT))
 
 import events  # noqa: E402
 import journal  # noqa: E402
+import learning  # noqa: E402
 import market_history  # noqa: E402
 import paper_portfolio  # noqa: E402
 import regime  # noqa: E402
 import risk_rules  # noqa: E402
+import tutor_chat  # noqa: E402
+
+import anthropic  # noqa: E402
 
 ENV_FILE = ROOT / ".env"
 REPORT_URL = os.environ.get("REPORT_URL", "https://lelevalore.github.io/dashboard-finanza/")
@@ -66,6 +74,24 @@ def require_login():
     if request.method == "POST" and not hmac.compare_digest(request.form.get("csrf", ""), session.get("csrf", "")):
         abort(400)
     return None
+
+
+BULLET = re.compile(r"^\s*([-*•]|\d+[.)])\s+")
+HEADING = re.compile(r"^#+\s*(.+)$")
+
+
+@app.template_filter("testo")
+def simple_markdown(text: str) -> Markup:
+    """Grassetti, elenchi e a capo delle risposte del tutor, dopo aver neutralizzato l'HTML."""
+    blocks = []
+    for paragraph in re.split(r"\n\s*\n", html.escape(text)):
+        lines = paragraph.strip().splitlines()
+        if lines and all(BULLET.match(line) for line in lines):
+            items = "".join("<li>" + BULLET.sub("", line) + "</li>" for line in lines)
+            blocks.append(f"<ul>{items}</ul>")
+        else:
+            blocks.append("<p>" + "<br>".join(HEADING.sub(r"<strong>\1</strong>", line) for line in lines) + "</p>")
+    return Markup(re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", "".join(blocks)))
 
 
 @app.context_processor
@@ -256,6 +282,80 @@ def trade_detail(trade_id: str):
 def weekly_review():
     days = request.args.get("giorni", 7, type=int)
     return render_template("review.html", review=journal.review(max(1, min(days, 3650))))
+
+
+# ----------------------------------------------------------------------
+# Percorso didattico
+# ----------------------------------------------------------------------
+
+@app.route("/impara")
+def lessons():
+    return render_template("lessons.html", lessons=learning.path())
+
+
+@app.route("/impara/<lesson_id>", methods=["GET", "POST"])
+def lesson(lesson_id: str):
+    item = learning.get(lesson_id)
+    if item is None:
+        abort(404)
+    if request.method == "POST":
+        learning.mark_read(lesson_id)
+        threading.Thread(target=journal.sync, daemon=True).start()
+        return redirect(url_for("lessons"))
+    return render_template("lesson.html", lesson=item)
+
+
+# ----------------------------------------------------------------------
+# Chat con il tutor
+# ----------------------------------------------------------------------
+
+# Conversazioni in corso, in memoria: si perdono al riavvio, ma ogni scambio resta in
+# journal/chat/ dello storico.
+CHATS: dict[str, dict] = {}
+CHAT_ERRORS = {
+    anthropic.AuthenticationError: "Chiave Claude mancante o non valida: controlla ANTHROPIC_API_KEY nel file .env.",
+    anthropic.PermissionDeniedError: "La chiave Claude non ha i permessi necessari.",
+    anthropic.RateLimitError: "Troppe richieste in poco tempo o credito esaurito: riprova tra poco o controlla il credito.",
+    anthropic.APIConnectionError: "Non riesco a raggiungere Claude: controlla la connessione.",
+}
+
+
+def _current_chat() -> dict:
+    chat_id = session.get("chat_id")
+    if chat_id not in CHATS:
+        chat_id = secrets.token_hex(8)
+        session["chat_id"] = chat_id
+        CHATS[chat_id] = {"history": [], "messages": []}
+    return CHATS[chat_id]
+
+
+@app.route("/chat", methods=["GET", "POST"])
+def chat():
+    conversation = _current_chat()
+    if request.method == "POST":
+        question = request.form.get("question", "").strip()
+        if question:
+            conversation["messages"].append({"role": "user", "text": question})
+            checkpoint = len(conversation["history"])
+            try:
+                answer, tools = tutor_chat.reply(conversation["history"], question)
+            except Exception as exc:
+                del conversation["history"][checkpoint:]
+                answer = next((m for cls, m in CHAT_ERRORS.items() if isinstance(exc, cls)),
+                              f"Errore nella risposta del tutor ({type(exc).__name__}).")
+                tools = []
+            else:
+                tutor_chat.save_exchange(session["chat_id"], question, answer, tools)
+                threading.Thread(target=journal.sync, daemon=True).start()
+            conversation["messages"].append({"role": "tutor", "text": answer, "tools": tools})
+        return redirect(url_for("chat") + "#fine")
+    return render_template("chat.html", messages=conversation["messages"], configured=bool(os.environ.get("ANTHROPIC_API_KEY")))
+
+
+@app.route("/chat/nuova", methods=["POST"])
+def new_chat():
+    CHATS.pop(session.pop("chat_id", None), None)
+    return redirect(url_for("chat"))
 
 
 # ----------------------------------------------------------------------

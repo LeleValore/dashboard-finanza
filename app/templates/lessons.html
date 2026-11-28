@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Impara{% endblock %}
+{% block content %}
+<h1>Impara</h1>
+<p class="muted">Lezioni brevi sui concetti che il tutor usa. Quelle segnate «per te» spiegano qualcosa che è emerso nelle tue operazioni.</p>
+{% set suggested = lessons | selectattr("examples") | rejectattr("read") | list %}
+<section class="card">
+  {% for l in lessons %}
+    <a class="row" href="/impara/{{ l.id }}">
+      <span>{{ loop.index }}. {{ l.title }} <span class="muted">{{ l.minutes }} min</span></span>
+      <span>
+        {% if l.examples and not l.read %}<span class="pill negative">per te</span>
+        {% elif l.read %}<span class="pill positive">letta</span>{% endif %}
+      </span>
+    </a>
+  {% endfor %}
+</section>
+<p class="muted">{{ lessons | selectattr("read") | list | length }} lezioni lette su {{ lessons | length }}{% if suggested %} · {{ suggested | length }} consigliate per te{% endif %}.</p>
+{% endblock %}

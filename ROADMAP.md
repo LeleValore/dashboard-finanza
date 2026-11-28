@@ -96,8 +96,8 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 5.4 Diario delle operazioni con motivo, emozioni, fotografia del mercato ed esito, salvato nello storico privato
 - [ ] 5.5 Avvisi su telefono per segnali e stop
 - [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
-- [ ] 5.7 Percorso didattico legato alle tue operazioni reali
-- [ ] 5.8 Chat con il tutor su mercati, report e tuo storico
+- [x] 5.7 Percorso didattico legato alle tue operazioni: 13 lezioni, consigliate in base a errori e avvisi del semaforo, con gli esempi dal diario
+- [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 8 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 

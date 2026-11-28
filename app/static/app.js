@@ -24,3 +24,14 @@
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(function () {});
 }
+
+// La risposta del tutor può richiedere qualche secondo: lo dice e impedisce il doppio invio.
+(function () {
+  const form = document.getElementById("chat-form");
+  if (!form) return;
+  form.addEventListener("submit", function () {
+    const button = document.getElementById("chat-send");
+    button.disabled = true;
+    button.textContent = "Il tutor sta pensando...";
+  });
+})();

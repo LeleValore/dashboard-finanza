@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block content %}
+<p><a href="/impara">← Tutte le lezioni</a></p>
+<h1>{{ lesson.title }}</h1>
+<section class="card lesson">{{ lesson.body | testo }}</section>
+{% if lesson.examples %}
+<section class="card">
+  <h2>Nelle tue operazioni</h2>
+  {% for t in lesson.examples[:5] %}
+    <a class="row" href="/diario/{{ t.id }}">
+      <span>{{ lights[t.light] }} <strong>{{ t.ticker }}</strong> <span class="muted">{{ t.created[:10] }}</span></span>
+      <span class="pill neutral">{{ statuses[t.status] }}</span>
+    </a>
+  {% endfor %}
+</section>
+{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="primary">{{ "Letta di nuovo" if lesson.read else "Segna come letta" }}</button>
+</form>
+{% endblock %}
