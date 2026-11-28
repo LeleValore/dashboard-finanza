@@ -78,12 +78,12 @@ a essere spenta se non dimostra un vantaggio.
 
 **Esito finora (28/11/2026):** nessun modello batte le regole semplici; restano le regole semplici, in attesa del test di Timestral (3.5). Lezione principale: con posizioni da 100 € la commissione fissa rende in perdita quasi tutte le operazioni a una settimana.
 
-## Fase 4: Strategie per orizzonte
+## Fase 4: Strategie per orizzonte ✅
 
-- [ ] 4.1 Breve: strategie su crypto e titoli liquidi, con test a 1-10 giorni
-- [ ] 4.2 Medio: rotazione mensile delle azioni in crescita
-- [ ] 4.3 Lungo: nucleo con ribilanciamento e piano di accumulo
-- [ ] 4.4 Allocazione tra i tre orizzonti in base ai risultati
+- [x] 4.1 Breve: resta BTC sopra la media a 200 giorni (calo massimo −70% contro −83%); escluse la rotazione settimanale tra crypto (38% netto contro 55% di BTC sempre investito, per le tasse) e le operazioni settimanali su azioni (le commissioni le rendono in perdita)
+- [x] 4.2 Medio: rotazione mensile tra le 5 aziende più forti a 6 mesi, che si tengono finché restano tra le prime 10; con broker da 1 € rende quanto il Nasdaq 100, con broker da 0 € di più (numeri ottimistici: aziende scelte col senno di poi)
+- [x] 4.3 Lungo: nucleo con regime e piano di accumulo; con commissione fissa conviene comprare un solo ETF al mese, il più sottopesato
+- [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 11,9% netto con broker da 1 € e 15,3% con broker da 0 €, calo massimo sotto il 20%
 
 **Controllo:** ogni strategia ha un'aspettativa positiva dopo costi e tasse, altrimenti viene esclusa.
 
