@@ -37,10 +37,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 import bank_views
+import events
 import growth_screener
 import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
 import market_history
 import paper_portfolio
+import portfolio_risk
 import regime
 import risk_rules
 import volatility
@@ -836,7 +838,8 @@ def coverage_check(name: str, done: int, total: int) -> dict:
 def build_system_status(quotes: list[dict], total_news: int, calendar: tuple[int, bool], high_priority: list[dict],
                         bank_reports: list[dict], pending_documents: int, saved_tickers: int, tracked: int,
                         growth_rows: list[dict], paper_summary: dict | None,
-                        volatility_rows: list[dict], regime_state: dict | None) -> list[dict]:
+                        volatility_rows: list[dict], regime_state: dict | None, risk: dict | None,
+                        earnings_found: int, earnings_tracked: int) -> list[dict]:
     """Lo stato di ogni fonte: un fallimento non deve mai passare inosservato."""
     limits = risk_rules.loss_limit_breaches(risk_rules.read_history())
     return [
@@ -855,6 +858,9 @@ def build_system_status(quotes: list[dict], total_news: int, calendar: tuple[int
          "detail": regime_state["regime"] if regime_state else "non calcolato"},
         {"name": "Movimento atteso", "status": "ok" if volatility_rows else "error",
          "detail": f"{len(volatility_rows)} strumenti"},
+        {"name": "Rischio del portafoglio", "status": "ok" if risk else "error",
+         "detail": "calcolato" if risk else "non calcolato"},
+        coverage_check("Date dei conti", earnings_found, earnings_tracked),
         {"name": "Portafoglio virtuale", "status": "ok" if paper_summary else "error",
          "detail": "aggiornato" if paper_summary else "non aggiornato"},
         {"name": "Limiti di perdita", "status": "error" if limits else "ok",
@@ -982,6 +988,61 @@ def render_volatility_section(rows: list[dict], paper_summary: dict | None) -> s
           </tbody>
         </table>
       </div>
+    </section>"""
+
+
+STRESS_BADGES = {True: '<span class="stance negative">oltre il limite</span>',
+                 False: '<span class="stance positive">entro il limite</span>'}
+
+
+def render_risk_section(risk: dict | None, stress: list[dict], earnings: list[dict], macro: list[dict],
+                        held: set[str]) -> str:
+    """Rischio del portafoglio virtuale, prove di stress ed eventi in arrivo."""
+    if risk is None:
+        return ""
+    contributions = "".join(
+        f"<tr><th scope=\"row\">{html.escape(c['ticker'])}</th><td>{c['weight'] * 100:.1f}%</td>"
+        f"<td>{c['risk_share'] * 100:.1f}%</td></tr>"
+        for c in risk["contributions"]
+    )
+    limit = risk_rules.PROFILE["max_drawdown"]
+    stress_rows = "".join(
+        f"<tr><th scope=\"row\">{html.escape(t['scenario'])}</th><td>{t['return'] * 100:+.1f}%</td>"
+        f"<td>{t['eur']:+.0f} €</td><td>{STRESS_BADGES[t['over_limit']]}</td></tr>"
+        for t in stress
+    )
+    approximations = sorted({f"{d['ticker']} ({d['method']})" for t in stress for d in t["details"] if d["method"] != "dati reali"})
+    event_items = [f"<li>{e['when']:%d/%m %H:%M} {html.escape(e['country'])}: {html.escape(e['title'])}</li>" for e in macro]
+    for e in earnings:
+        star = " ⭐" if e["ticker"] in held else ""
+        reaction = f", ultima volta {e['last_reaction'] * 100:+.1f}%" if e["last_reaction"] is not None else ""
+        event_items.append(f"<li>Conti di {html.escape(e['ticker'])}{star}: {html.escape(e['date'])}{reaction}</li>")
+    warnings = "".join(f"<li>⚠️ {html.escape(w)}</li>" for w in risk["warnings"])
+    return f"""
+    <section>
+      <h2>🧯 Rischio del portafoglio</h2>
+      <p class="search-hint">Perdite che si superano circa 1 volta su 20, dal movimento atteso di ogni posizione e da come si sono mosse insieme negli ultimi 2 anni. Prove di stress: il portafoglio di oggi nelle crisi passate, senza l'effetto del cambio euro/dollaro.</p>
+      <div class="grid">
+        <div class="card"><div class="card-name">Giornata brutta</div><div class="card-price">−{risk['bad_day_eur']:.0f} €</div><div class="card-change">−{risk['bad_day_pct'] * 100:.1f}%</div></div>
+        <div class="card"><div class="card-name">Mese brutto</div><div class="card-price">−{risk['bad_month_eur']:.0f} €</div><div class="card-change">−{risk['bad_month_pct'] * 100:.1f}%</div></div>
+        <div class="card"><div class="card-name">Diversificazione</div><div class="card-price">{risk['diversification']:.2f}</div><div class="card-change">1 = nessun beneficio</div></div>
+      </div>
+      <ul class="bank-risks">{warnings}</ul>
+      <div class="views-scroll">
+        <table class="views-table">
+          <thead><tr><th>Posizione</th><th>Peso</th><th>Quota del rischio</th></tr></thead>
+          <tbody>{contributions}</tbody>
+        </table>
+      </div>
+      <div class="views-scroll">
+        <table class="views-table">
+          <thead><tr><th>Crisi</th><th>Portafoglio</th><th>In euro</th><th>Limite −{limit * 100:.0f}%</th></tr></thead>
+          <tbody>{stress_rows}</tbody>
+        </table>
+      </div>
+      <p class="search-hint">Approssimati perché non esistevano in tutte le crisi: {html.escape(', '.join(approximations)) or 'nessuno'}.</p>
+      <h3>Eventi in arrivo</h3>
+      <ul class="bank-risks">{''.join(event_items) or '<li>Nessun dato macro importante o conto trimestrale in arrivo.</li>'}</ul>
     </section>"""
 
 
@@ -1126,6 +1187,7 @@ def render_html(
     system_status: list[dict],
     volatility_rows: list[dict],
     regime_state: dict | None,
+    risk_html: str,
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1201,6 +1263,7 @@ def render_html(
       </div>
     </section>
 {paper_html}
+{risk_html}
 {volatility_html}
 {growth_html}
 {views_html}
@@ -1281,6 +1344,7 @@ def render_html(
   }}
   h1 {{ margin: 0 0 0.35rem; font-size: 1.85rem; letter-spacing: -0.02em; }}
   .updated {{ color: var(--muted); font-size: 0.88rem; }}
+  h3 {{ font-size: 0.95rem; margin: 1.2rem 0 0.5rem; }}
   h2 {{ font-size: 1.05rem; font-weight: 700; margin: 0 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--border); }}
   .grid {{
     display: grid;
@@ -1645,6 +1709,10 @@ def main():
     if regime_state:
         print(f"      regime {regime_state['regime']} ({regime_state['alarms']}/{regime_state['available']} allarmi)")
 
+    companies = list(growth_screener.tracked_companies().values())
+    earnings_found = events.update_earnings(companies)
+    print(f"      date dei conti per {earnings_found}/{len(companies)} aziende")
+
     print("[9/11] Aziende in forte crescita...")
     documents = [d for d in knowledge_base.load_all_documents() if d.get("bank") not in bank_views.SKIP_ANALYSIS_BANKS]
     growth_rows = growth_screener.screen_companies(consensus["themes"], documents)
@@ -1655,11 +1723,23 @@ def main():
     paper_summary = paper_portfolio.update_portfolio(growth_rows)
     if paper_summary:
         print(f"      valore {paper_summary['value']:.2f} €, confronto {paper_summary['benchmark']:.2f} €")
+    risk, stress, held = None, [], set()
+    if paper_summary:
+        held = {p["ticker"] for p in paper_summary["positions"]}
+        positions = {p["ticker"]: p["value"] for p in paper_summary["positions"]}
+        try:
+            risk = portfolio_risk.portfolio_risk(positions, paper_summary["cash"])
+            stress = portfolio_risk.stress_tests(positions, paper_summary["cash"])
+        except Exception as exc:
+            print(f"⚠️  rischio del portafoglio non calcolato ({exc})")
+    if risk:
+        print(f"      giornata brutta −{risk['bad_day_eur']:.0f} €, mese brutto −{risk['bad_month_eur']:.0f} €")
+    risk_html = render_risk_section(risk, stress, events.upcoming_earnings(), events.upcoming_macro(), held)
 
     system_status = build_system_status(
         indices + commodities + digital_assets, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
         bank_views.count_pending_documents(), saved_tickers, len(tracked), growth_rows, paper_summary,
-        volatility_rows, regime_state,
+        volatility_rows, regime_state, risk, earnings_found, len(companies),
     )
 
     print("[11/11] Genero report e storico...")
@@ -1669,7 +1749,7 @@ def main():
         print("      ⚠️  SITE_PASSWORD non impostata: il report NON è protetto da password")
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
-        growth_rows, paper_summary, system_status, volatility_rows, regime_state,
+        growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

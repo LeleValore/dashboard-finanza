@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import events
 import market_history
 import regime
 import volatility
@@ -37,6 +38,8 @@ TREND_DAYS = 200
 VOLATILITY_DAYS = 20
 # Lo stop deve stare fuori dal rumore normale dell'orizzonte: chi tiene un titolo per
 # settimane deve sopportarne le oscillazioni settimanali, non solo quelle di un giorno.
+# Entro quanti giorni un evento può colpire un'operazione dell'orizzonte.
+EVENT_DAYS = {"breve": 7, "medio": 30, "lungo": 30}
 STOP_NOISE = {"breve": ("giorno", 1.5), "medio": ("settimana", 1.0), "lungo": ("mese", 1.0)}
 MAX_COST_SHARE_OF_RISK = 0.40
 
@@ -100,6 +103,14 @@ def market_warnings(ticker: str, entry: float, stop: float, horizon: str = "medi
     if state and state["regime"] == "risk-off":
         warnings.append(f"Regime di mercato risk-off dal {state['since']}: considera un importo più piccolo, "
                         "per esempio la metà.")
+    earnings = events.next_earnings(ticker)
+    if earnings and earnings <= (datetime.date.today() + datetime.timedelta(days=EVENT_DAYS[horizon])).isoformat():
+        warnings.append(f"I conti trimestrali escono il {earnings}: quel giorno il prezzo può saltare oltre lo stop.")
+    if horizon == "breve":
+        macro = events.upcoming_macro(days=1)
+        if macro:
+            names = ", ".join(f"{e['country']} {e['title']}" for e in macro[:3])
+            warnings.append(f"Nelle prossime 24 ore escono dati macro importanti ({names}): movimenti più ampi.")
     vix = _load_close("^VIX")
     if vix is not None and len(vix) and vix.iloc[-1] > PROFILE["alert_vix"]:
         warnings.append(f"Il VIX è a {vix.iloc[-1]:.0f}: mercato molto nervoso, le oscillazioni sono ampie.")
