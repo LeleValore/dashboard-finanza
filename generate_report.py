@@ -46,6 +46,7 @@ import paper_portfolio
 import portfolio_risk
 import regime
 import risk_rules
+import trial
 import volatility
 
 # ----------------------------------------------------------------------
@@ -1748,6 +1749,7 @@ def main():
                           if (summary := paper_portfolio.update_portfolio(growth_rows, variant))]
     if paper_summary:
         print(f"      valore {paper_summary['value']:.2f} €, confronto {paper_summary['benchmark']:.2f} €")
+    print(f"      prova con denaro fittizio iniziata il {trial.start_date()}")
     risk, stress, held = None, [], set()
     if paper_summary:
         held = {p["ticker"] for p in paper_summary["positions"]}
