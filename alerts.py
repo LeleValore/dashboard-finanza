@@ -36,6 +36,7 @@ import journal
 import market_history
 import paper_portfolio
 import risk_rules
+import trial
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
 SENT_FILE = DATA_DIR / "alerts" / "sent.json"
@@ -170,6 +171,9 @@ def daily_alerts() -> list[tuple[str, str]]:
     if macro:
         lines = [f"{e['when']:%H:%M} {_e(e['country'])} {_e(e['title'])}" for e in macro]
         found.append((f"macro:{today}", "📊 Dati macro importanti nelle prossime 24 ore:\n" + "\n".join(lines)))
+    start = trial.start_date()
+    if datetime.date.today().day == 1 and start < today:
+        found.append((f"trial:{today[:7]}", "🧪 <b>Prova con denaro fittizio, riepilogo del mese</b>\n" + _e(trial.summary_text())))
     return found + _paper_trades_today()
 
 

@@ -44,6 +44,7 @@ import memory  # noqa: E402
 import paper_portfolio  # noqa: E402
 import regime  # noqa: E402
 import risk_rules  # noqa: E402
+import trial  # noqa: E402
 import tutor_chat  # noqa: E402
 
 import anthropic  # noqa: E402
@@ -310,6 +311,15 @@ def personal_memory():
         flash(journal.sync())
         return redirect(url_for("personal_memory"))
     return render_template("memory.html", memory=memory.personal_memory(), archive=memory.archive()[:60])
+
+
+# ----------------------------------------------------------------------
+# Prova con denaro fittizio
+# ----------------------------------------------------------------------
+
+@app.route("/prova")
+def trial_status():
+    return render_template("trial.html", state=trial.status(), trial_days=trial.TRIAL_DAYS)
 
 
 # ----------------------------------------------------------------------

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Prova{% endblock %}
+{% block content %}
+{% set p = state.points %}
+{% set tone = {"in corso": "neutral", "superato": "positive", "non superato": "negative"} %}
+<h1>Prova con denaro fittizio</h1>
+<p class="muted">Iniziata il {{ state.start }}. Si passa al denaro vero solo se tutti i punti sono superati: le parti che falliscono tornano allo studio o si spengono.</p>
+
+<section class="card">
+  {% for key, (title, info) in p.items() %}
+    <div class="row"><span>{{ key }} {{ title }}</span><span class="pill {{ tone[info.status] }}">{{ info.status }}</span></div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Durata e operazioni</h2>
+  <div class="row"><span>Giorni di prova</span><strong>{{ p["7.1"][1].days }} di {{ trial_days }}</strong></div>
+  <div class="row"><span>Operazioni a breve chiuse</span><strong>{{ p["7.2"][1].count }} di {{ p["7.2"][1].target }}</strong></div>
+  {% if p["7.2"][1].avg_r is not none %}<div class="row"><span>R medio a breve</span><strong>{{ "%+.2f"|format(p["7.2"][1].avg_r) }}</strong></div>{% endif %}
+</section>
+
+<section class="card">
+  {% set c = p["7.3"][1] %}
+  <h2>Ogni mese contro il backtest</h2>
+  <p class="muted">Nel backtest del portafoglio attuale, 9 mesi su 10 stanno tra {{ "%+.1f"|format(c.low * 100) }}% e {{ "%+.1f"|format(c.high * 100) }}%; il mese tipico fa {{ "%+.1f"|format(c.median * 100) }}%. Un mese fuori fascia non è un errore, ma va capito.</p>
+  {% for m in c.months %}<div class="row"><span>{{ m.month }}</span><span>{{ "%+.1f"|format(m["return"] * 100) }}% <span class="pill {{ 'positive' if m.inside else 'negative' }}">{{ "dentro" if m.inside else "fuori" }}</span></span></div>
+  {% else %}<p class="muted">Il primo confronto arriva a fine del primo mese intero.</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Calo massimo</h2>
+  {% for variant, dd in p["7.4"][1].variants.items() %}<div class="row"><span>{{ variant | capitalize }}</span><strong>{{ "%.1f"|format(dd * 100) }}% <span class="muted">limite -{{ "%.0f"|format(p["7.4"][1].limit * 100) }}%</span></strong></div>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Ogni parte contro il suo confronto</h2>
+  <p class="muted">Lungo contro l'azionario globale (VWCE), medio contro il Nasdaq 100, breve contro BTC sempre investito. Le parti contano solo i soldi investiti: la liquidità tenuta dal regime o dal filtro su BTC si vede nel totale.</p>
+  {% for variant, info in p["7.5"][1].variants.items() %}
+    <h2>{{ variant | capitalize }}</h2>
+    {% for name, part in info.parts.items() %}
+      <div class="row"><span>{{ name }}</span><span>{{ "%+.1f"|format(part["return"] * 100) }}% contro {{ "%+.1f"|format(part.benchmark * 100) }}% <span class="pill {{ 'positive' if part.ahead else 'negative' }}">{{ "avanti" if part.ahead else "indietro" }}</span></span></div>
+    {% endfor %}
+  {% endfor %}
+</section>
+{% endblock %}

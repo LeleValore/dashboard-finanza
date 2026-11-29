@@ -103,6 +103,19 @@ def walk_forward(data: pd.DataFrame, horizon: str) -> pd.DataFrame:
     return pd.concat(results)
 
 
+def add_timestral(predictions: pd.DataFrame, horizon: str) -> pd.DataFrame:
+    """Aggiunge le previsioni di Timestral (timestral_eval.py), se ci sono: solo le
+    occasioni previste da entrambi entrano nel confronto, perché vale alla pari."""
+    path = SIGNALS_DIR / "predictions_timestral.csv"
+    if not path.exists():
+        return predictions
+    timestral = pd.read_csv(path, parse_dates=["date"])[["date", "ticker", f"er_timestral_{horizon}"]]
+    merged = predictions.merge(timestral.rename(columns={f"er_timestral_{horizon}": "er_timestral"}),
+                               on=["date", "ticker"], how="inner")
+    print(f"{horizon}: confronto con Timestral su {len(merged)} occasioni")
+    return merged
+
+
 def _summary(name: str, horizon: str, position: float, trades: pd.DataFrame, r_column: str,
              opportunities: int, years: float) -> dict:
     """Statistiche di una regola: la t si calcola sulla media per data, perché le
@@ -146,6 +159,8 @@ def evaluate(predictions: pd.DataFrame, horizon: str) -> list[dict]:
             "logit calibrato": data["er_logit_cal"] > data["cost_r"],
             "gbm calibrato": data["er_gbm_cal"] > data["cost_r"],
         }
+        if "er_timestral" in data:
+            rules["timestral"] = data["er_timestral"] > data["cost_r"]
         for name, mask in rules.items():
             rows.append(_summary(name, horizon, position, data[mask.fillna(False)], r_column, len(data), years))
     return rows
@@ -196,7 +211,7 @@ def main() -> None:
     evaluation, scores, calibration = [], [], []
     SIGNALS_DIR.mkdir(parents=True, exist_ok=True)
     for horizon in HORIZONS:
-        predictions = walk_forward(data, horizon)
+        predictions = add_timestral(walk_forward(data, horizon), horizon)
         predictions.to_csv(SIGNALS_DIR / f"predictions_{horizon}.csv", index=False)
         evaluation += evaluate(predictions, horizon)
         s, c = quality(predictions, horizon)

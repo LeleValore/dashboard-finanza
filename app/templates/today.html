@@ -40,6 +40,7 @@
     <div class="row"><span>{{ "Principale" if p.variant == "principale" else "Variante " ~ p.variant }}</span>
       <span><strong>{{ "%.2f"|format(p.value) }} €</strong> <span class="{{ 'up' if p.change >= 0 else 'down' }}">{{ "%+.2f"|format(p.change * 100) }}%</span></span></div>
   {% endfor %}
+  <p><a href="/prova">Come sta andando la prova di 3 mesi →</a></p>
   <p class="muted">Aggiornato ogni mattina dal report. <a href="{{ report_url }}" target="_blank" rel="noopener">Apri il report completo</a>.</p>
 </section>
 

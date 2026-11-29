@@ -235,22 +235,10 @@ def run_block(block: str, strategies: dict[str, pd.DataFrame], returns: pd.DataF
     return rows
 
 
-def run_all() -> pd.DataFrame:
-    vix = load_prices(["^VIX"])["^VIX"]
-    rows = []
-
-    prices = aligned_prices(list(CORE_WEIGHTS))
-    returns = load_returns(prices)
-    rows += run_block("Nucleo", core_strategies(returns, prices, vix), returns, ETF_COST)
-
-    prices = aligned_prices(["GLD"])
-    returns = load_returns(prices)
-    rows += run_block("Oro", timing_strategies("GLD", returns, prices), returns, ETF_COST)
-
-    prices = aligned_prices(["BTC-USD"])
-    returns = load_returns(prices)
-    rows += run_block("Crypto", timing_strategies("BTC-USD", returns, prices), returns, CRYPTO_COST)
-
+def current_portfolio_targets() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Rendimenti e pesi del portafoglio che il sistema usa oggi: 70/20/10, BTC solo sopra
+    la media a 200 giorni, azioni del nucleo ridotte dal regime. Con gli ETF americani e
+    il Nasdaq 100 al posto delle aziende in crescita, per avere decenni di storia."""
     prices = aligned_prices([*CORE_WEIGHTS, "QQQ", "BTC-USD"])
     returns = load_returns(prices)
     index = returns.index
@@ -267,6 +255,40 @@ def run_all() -> pd.DataFrame:
         released = with_regime[ticker] * (1 - scale)
         with_regime[ticker] -= released
         with_regime["CASH"] += released
+    return returns, with_regime
+
+
+def current_portfolio_values() -> pd.Series:
+    """Valore giornaliero del portafoglio attuale nel backtest, costi inclusi."""
+    returns, targets = current_portfolio_targets()
+    values, _, _ = simulate(returns, targets.dropna(), ETF_COST)
+    return values
+
+
+def run_all() -> pd.DataFrame:
+    vix = load_prices(["^VIX"])["^VIX"]
+    rows = []
+
+    prices = aligned_prices(list(CORE_WEIGHTS))
+    returns = load_returns(prices)
+    rows += run_block("Nucleo", core_strategies(returns, prices, vix), returns, ETF_COST)
+
+    prices = aligned_prices(["GLD"])
+    returns = load_returns(prices)
+    rows += run_block("Oro", timing_strategies("GLD", returns, prices), returns, ETF_COST)
+
+    prices = aligned_prices(["BTC-USD"])
+    returns = load_returns(prices)
+    rows += run_block("Crypto", timing_strategies("BTC-USD", returns, prices), returns, CRYPTO_COST)
+
+    returns, with_regime = current_portfolio_targets()
+    index = returns.index
+    allocation = PROFILE["allocation"]
+    growth, crypto = allocation["medio"], allocation["breve"]
+    core = {ticker: weight * allocation["lungo"] for ticker, weight in CORE_WEIGHTS.items()}
+    trend = trend_targets(aligned_prices([*CORE_WEIGHTS, "QQQ", "BTC-USD"])["BTC-USD"], index, "W-FRI")
+    total = pd.DataFrame({**core, "QQQ": growth, "BTC-USD": crypto * trend, "CASH": crypto * (1 - trend)},
+                         index=trend.index)
     portfolios = {
         "Nucleo": fixed_targets(index, CORE_WEIGHTS),
         "70/20/10 sempre investito": fixed_targets(index, {**core, "QQQ": growth, "BTC-USD": crypto}),

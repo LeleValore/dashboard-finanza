@@ -71,7 +71,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 3.2 Etichette a tripla barriera: obiettivo, stop o scadenza, con stop a 1 movimento atteso e obiettivo a 2
 - [x] 3.3 Regressione multinomiale con validazione walk-forward dal 2012: previsioni migliori del caso, ma non batte le regole semplici a parità di filtro sui costi
 - [x] 3.4 Gradient boosting come sfidante (versione di scikit-learn, stesso algoritmo di LightGBM): fa peggio della regressione
-- [ ] 3.5 Timestral e modelli simili come sfidanti
+- [ ] 3.5 Timestral e modelli simili come sfidanti (test pronto in timestral_eval.py: manca solo l'installazione del pacchetto)
 - [x] 3.6 Probabilità calibrate: errore medio sotto il 2% dove cade la maggior parte delle previsioni, troppo sicure agli estremi; la ricalibrazione isotonica peggiora e non si usa
 
 **Controllo:** almeno un modello batte le regole semplici fuori campione, al netto dei costi. Se nessuno ci riesce, restano le regole semplici.
@@ -117,6 +117,8 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 **Controllo:** alla domanda "cosa è successo l'ultima volta in una situazione simile?" il tutor risponde citando operazioni vere, e ogni regola appresa mostra i numeri che la sostengono.
 
 ## Fase 7: Prova con denaro fittizio
+
+**In corso dal 29/11/2026.** Il tutor misura ogni giorno i cinque punti (trial.py, pagina Prova dell'app, riepilogo su Telegram il primo di ogni mese). I punti si spuntano solo a fine prova, con il verdetto.
 
 - [ ] 7.1 Almeno 3 mesi di prova complessiva con il sistema completo
 - [ ] 7.2 Almeno 100 operazioni per valutare la parte a breve

@@ -61,6 +61,10 @@ BENCHMARK = "VWCE.DE"
 GROWTH_POSITIONS = 5
 GROWTH_KEEP_RANK = 10
 TREND_DAYS = 200
+# Confronto di ogni parte del portafoglio per la fase 7: lungo contro l'azionario globale,
+# medio contro il Nasdaq 100, breve contro BTC sempre investito.
+SLEEVE_BENCHMARKS = {"lungo": "VWCE.DE", "medio": "SXRV.DE", "breve": CRYPTO_TICKER}
+SLEEVE_FIELDS = ["date", *SLEEVE_BENCHMARKS, *(f"confronto_{s}" for s in SLEEVE_BENCHMARKS)]
 PLAN_TICKERS = {*CORE_POSITIONS, *(t for t in VARIANTS.values() if t)}
 
 
@@ -248,11 +252,13 @@ def update_portfolio(screened: list[dict], variant: str = "principale") -> dict 
     state["currencies"].update({row["ticker"]: row["currency"] for row in screened if row.get("currency")})
     state["currencies"].update({ticker: "EUR" for ticker in [*CORE_POSITIONS, *VARIANTS.values()] if ticker})
     state["currencies"][CRYPTO_TICKER] = "USD"
-    held = set(state["positions"]) | set(CORE_POSITIONS) | {CRYPTO_TICKER}
+    held = set(state["positions"]) | set(CORE_POSITIONS) | set(SLEEVE_BENCHMARKS.values())
     candidates = {growth_etf} if growth_etf else {row["ticker"] for row in screened if row["strong_growth"]}
     prices = _prices_eur({t: state["currencies"][t] for t in held | candidates if t in state["currencies"]})
     if prices is None:
         return None
+
+    _record_sleeves(path, state, prices, today.isoformat())
 
     if state["benchmark_units"] is None:
         state["benchmark_units"] = STARTING_CAPITAL / prices[BENCHMARK]
@@ -281,11 +287,43 @@ def update_portfolio(screened: list[dict], variant: str = "principale") -> dict 
         _apply_targets(state, path, target, {CRYPTO_TICKER}, prices, today.isoformat(), "revisione settimanale BTC")
         state["last_weekly"] = week
 
+    state["last_holdings"] = dict(state["positions"])
+    state["last_prices"] = {t: prices[t] for t in set(state["positions"]) | set(SLEEVE_BENCHMARKS.values())}
     (path / "portfolio.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
     value = _portfolio_value(state, prices)
     benchmark = state["benchmark_units"] * prices[BENCHMARK]
     _record_history(path, today.isoformat(), value, benchmark)
     return {"variant": variant, **_summary(state, path, prices, value, benchmark)}
+
+
+def sleeve(ticker: str) -> str:
+    if ticker in CORE_POSITIONS:
+        return "lungo"
+    return "breve" if ticker == CRYPTO_TICKER else "medio"
+
+
+def _record_sleeves(path: Path, state: dict, prices: dict[str, float], today: str) -> None:
+    """Rendimento di ieri di ogni parte, calcolato sulle quote di ieri ai prezzi di oggi:
+    così i soldi spostati da una parte all'altra non falsano il risultato. Una parte
+    tutta liquida rende zero. Si salta il giorno se è già registrato."""
+    holdings, last = state.get("last_holdings"), state.get("last_prices")
+    sleeves_file = path / "sleeves.csv"
+    if not holdings or not last:
+        return
+    if sleeves_file.exists() and today in sleeves_file.read_text(encoding="utf-8"):
+        return
+    row = {"date": today}
+    for name, benchmark in SLEEVE_BENCHMARKS.items():
+        units = {t: u for t, u in holdings.items() if sleeve(t) == name and t in prices and t in last}
+        before = sum(u * last[t] for t, u in units.items())
+        row[name] = round(sum(u * prices[t] for t, u in units.items()) / before - 1, 6) if before else 0.0
+        row[f"confronto_{name}"] = round(prices[benchmark] / last[benchmark] - 1, 6) if benchmark in last else 0.0
+    new_file = not sleeves_file.exists()
+    with sleeves_file.open("a", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=SLEEVE_FIELDS)
+        if new_file:
+            writer.writeheader()
+        writer.writerow(row)
 
 
 def _record_history(path: Path, date: str, value: float, benchmark: float) -> None:
