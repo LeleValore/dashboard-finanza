@@ -42,6 +42,7 @@ import forex
 import growth_screener
 import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
 import market_history
+import model_lab
 import paper_portfolio
 import portfolio_risk
 import regime
@@ -985,6 +986,16 @@ def render_regime_section(state: dict | None) -> str:
         f"<li>{'– Senza dati' if s['alarm'] is None else '⚠️ Sì' if s['alarm'] else '✅ No'} · {html.escape(s['label'])}</li>"
         for s in state["signals"]
     )
+    second = state.get("hmm")
+    second_html = ""
+    if second:
+        agree = (second["state"] == "calmo") == (state["regime"] == "risk-on")
+        verdict = ("Concorda con il regime." if agree else
+                   "Non concorda con il regime: è un segnale da guardare con più attenzione, ma decide il regime.")
+        second_html = (f'<p class="search-hint">Seconda opinione, modello a stati nascosti (HMM) sull\'S&amp;P 500: '
+                       f'mercato <strong>{html.escape(second["state"])}</strong>, probabilità di fase agitata '
+                       f'{second["turbulent"] * 100:.0f}%. {verdict} Verificato dal 2005 (model_lab.py): fa quanto il '
+                       f'regime a sette segnali, non meglio, quindi resta un parere e non cambia il portafoglio.</p>')
     return f"""
     <section>
       <h2>🚦 Regime di mercato</h2>
@@ -993,6 +1004,7 @@ def render_regime_section(state: dict | None) -> str:
         <p class="bank-summary">{html.escape(advice + pending)}</p>
       </div>
       <ul class="bank-risks">{items}</ul>
+      {second_html}
     </section>"""
 
 
@@ -1896,6 +1908,12 @@ def main():
         regime_state = None
     if regime_state:
         print(f"      regime {regime_state['regime']} ({regime_state['alarms']}/{regime_state['available']} allarmi)")
+        try:
+            regime_state["hmm"] = model_lab.hmm_today()
+            print(f"      seconda opinione HMM: {regime_state['hmm']['state']} "
+                  f"({regime_state['hmm']['turbulent']:.0%} di probabilità di fase agitata)")
+        except Exception as exc:
+            print(f"⚠️  seconda opinione HMM non calcolata ({exc})")
 
     companies = list(growth_screener.tracked_companies().values())
     earnings_found = events.update_earnings(companies)

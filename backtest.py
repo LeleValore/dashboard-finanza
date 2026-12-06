@@ -235,10 +235,11 @@ def run_block(block: str, strategies: dict[str, pd.DataFrame], returns: pd.DataF
     return rows
 
 
-def current_portfolio_targets() -> tuple[pd.DataFrame, pd.DataFrame]:
+def current_portfolio_targets(scale: pd.Series | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rendimenti e pesi del portafoglio che il sistema usa oggi: 70/20/10, BTC solo sopra
     la media a 200 giorni, azioni del nucleo ridotte dal regime. Con gli ETF americani e
-    il Nasdaq 100 al posto delle aziende in crescita, per avere decenni di storia."""
+    il Nasdaq 100 al posto delle aziende in crescita, per avere decenni di storia.
+    Con scale si prova un'altra esposizione azionaria del nucleo (model_lab.py)."""
     prices = aligned_prices([*CORE_WEIGHTS, "QQQ", "BTC-USD"])
     returns = load_returns(prices)
     index = returns.index
@@ -248,7 +249,8 @@ def current_portfolio_targets() -> tuple[pd.DataFrame, pd.DataFrame]:
     core = {ticker: weight * allocation["lungo"] for ticker, weight in CORE_WEIGHTS.items()}
     total = pd.DataFrame({**core, "QQQ": growth, "BTC-USD": crypto * trend, "CASH": crypto * (1 - trend)},
                          index=trend.index)
-    scale = regime_scale(index, on_change=False)
+    if scale is None:
+        scale = regime_scale(index, on_change=False)
     with_regime = total.reindex(total.index.union(scale.index)).ffill().dropna()
     scale = scale.reindex(with_regime.index).ffill()
     for ticker in EQUITIES:

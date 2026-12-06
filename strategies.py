@@ -76,12 +76,12 @@ def _returns(prices: pd.DataFrame) -> pd.DataFrame:
 
 
 def rotation_targets(prices: pd.DataFrame, frequency: str, picks: int, momentum_days: int,
-                     keep_rank: int | None = None) -> pd.DataFrame:
+                     keep_rank: int | None = None, score: pd.DataFrame | None = None) -> pd.DataFrame:
     """A ogni data, pesi uguali sui picks titoli con il momentum migliore tra quelli
     sopra la media a 200 giorni; i posti non coperti restano liquidi. Con keep_rank un
     titolo già in portafoglio resta finché è tra i primi keep_rank, per comprare e
-    vendere meno."""
-    momentum = prices / prices.shift(momentum_days) - 1
+    vendere meno. Con score la classifica usa quel punteggio al posto del momentum."""
+    momentum = prices / prices.shift(momentum_days) - 1 if score is None else score
     above = prices > prices.rolling(TREND_DAYS).mean()
     dates = backtest.rebalance_dates(prices.index, frequency)
     rows, held = [], []

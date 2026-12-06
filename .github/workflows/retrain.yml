@@ -30,19 +30,24 @@ jobs:
           python-version: "3.11"
 
       - name: Installa dipendenze
-        run: pip install pandas numpy yfinance
+        run: pip install -r requirements.txt
 
       - name: Rifà la verifica del movimento atteso e sceglie il modello
         env:
           DATA_DIR: data
         run: python3 volatility.py
 
+      - name: Rifà il confronto tra modelli (HMM, GARCH, insieme, momentum)
+        env:
+          DATA_DIR: data
+        run: python3 model_lab.py
+
       - name: Salva la scelta nello storico
         working-directory: data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add volatility
+          git add volatility model_lab
           git diff --cached --quiet && exit 0
           git commit -m "Verifica modelli $(date -u +%F)"
           git pull --rebase -q && git push

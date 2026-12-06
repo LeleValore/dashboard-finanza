@@ -73,6 +73,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 3.4 Gradient boosting come sfidante (versione di scikit-learn, stesso algoritmo di LightGBM): fa peggio della regressione
 - [x] 3.5 Timestral come sfidante (versione 28M, senza addestramento, 32.000 occasioni dal 2012): a un mese +0,03 R per operazione con posizioni da 100 € contro +0,11 della forza relativa; non batte le regole semplici
 - [x] 3.6 Probabilità calibrate: errore medio sotto il 2% dove cade la maggior parte delle previsioni, troppo sicure agli estremi; la ricalibrazione isotonica peggiora e non si usa
+- [x] 3.7 Modelli di regime e rischio (model_lab.py, verifica dal 2005 con regola decisa prima): HMM a 2 e 3 stati, target di volatilità con GARCH, insieme di segnali, momentum corretto per il rischio, HMM sul BTC. Nessuno batte il regime a sette segnali sul portafoglio 70/20/10; l'HMM a 2 stati lo pareggia e compare nel report come seconda opinione; l'HMM sul BTC perde soldi. Il confronto si ripete ogni mese
 
 **Controllo:** almeno un modello batte le regole semplici fuori campione, al netto dei costi. Se nessuno ci riesce, restano le regole semplici.
 
