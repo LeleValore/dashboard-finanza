@@ -938,6 +938,40 @@ REGIME_DISPLAY = {
 }
 
 
+def render_summary_section(regime_state: dict | None, paper_summary: dict | None, risk: dict | None,
+                           macro: list[dict], earnings: list[dict], held: set[str]) -> str:
+    """«In breve»: le quattro cose da guardare per prime, pensate per lo schermo del telefono."""
+    cards = []
+    if regime_state:
+        icon, label, _ = REGIME_DISPLAY[regime_state["regime"]]
+        cards.append(("Regime", f"{icon} {label}", f"{regime_state['alarms']} segnali su {regime_state['available']}", ""))
+    if paper_summary:
+        gain = paper_summary["value"] / paper_portfolio.STARTING_CAPITAL - 1
+        bench = paper_summary["benchmark"] / paper_portfolio.STARTING_CAPITAL - 1
+        cards.append(("Portafoglio virtuale", f"{paper_summary['value']:.0f} €",
+                      f"{gain * 100:+.2f}% · confronto {bench * 100:+.2f}%", "up" if gain >= 0 else "down"))
+    if risk:
+        cards.append(("Giornata brutta", f"−{risk['bad_day_eur']:.0f} €", f"mese brutto −{risk['bad_month_eur']:.0f} €", ""))
+    upcoming = [(f"{e['when']:%d/%m %H:%M}", f"{e['country']} {e['title']}") for e in macro]
+    upcoming += [(f"{e['date'][8:10]}/{e['date'][5:7]}", f"conti di {e['ticker']}") for e in earnings if e["ticker"] in held]
+    if upcoming:
+        more = f" (+{len(upcoming) - 1} altri)" if len(upcoming) > 1 else ""
+        cards.append(("Prossimo evento", upcoming[0][0], upcoming[0][1] + more, ""))
+    else:
+        cards.append(("Prossimo evento", "Nessuno", "nessun dato importante in arrivo", ""))
+    body = "".join(
+        f'<div class="card"><div class="card-name">{html.escape(name)}</div><div class="card-price">{html.escape(value)}</div>'
+        f'<div class="card-change {tone}">{html.escape(detail)}</div></div>'
+        for name, value, detail, tone in cards
+    )
+    return f"""
+    <section data-open>
+      <h2>⚡ In breve</h2>
+      <div class="grid">{body}
+      </div>
+    </section>"""
+
+
 def render_regime_section(state: dict | None) -> str:
     """Il regime di oggi con i segnali che lo determinano."""
     if state is None:
@@ -1023,7 +1057,7 @@ def render_risk_section(risk: dict | None, stress: list[dict], earnings: list[di
         event_items.append(f"<li>Conti di {html.escape(e['ticker'])}{star}: {html.escape(e['date'])}{reaction}</li>")
     warnings = "".join(f"<li>⚠️ {html.escape(w)}</li>" for w in risk["warnings"])
     return f"""
-    <section>
+    <section data-open>
       <h2>🧯 Rischio del portafoglio</h2>
       <p class="search-hint">Perdite che si superano circa 1 volta su 20, dal movimento atteso di ogni posizione e da come si sono mosse insieme negli ultimi 2 anni. Prove di stress: il portafoglio di oggi nelle crisi passate, senza l'effetto del cambio euro/dollaro.</p>
       <div class="grid">
@@ -1072,7 +1106,7 @@ def render_paper_section(summary: dict | None, alternatives: list[dict] | None =
     )
     variants_html = f'<ul class="bank-risks">{variants}</ul>' if variants else ""
     return f"""
-    <section>
+    <section data-open>
       <h2>🧪 Portafoglio virtuale</h2>
       <p class="search-hint">Simulazione con denaro fittizio dal {html.escape(summary['started'])}: nessun ordine reale. Finora commissioni {summary['commissions']:.2f} €, tasse e bollo {summary['taxes']:.2f} €, perdite da recuperare (zainetto) {summary['tax_losses']:.2f} €.</p>
       <div class="grid">
@@ -1128,6 +1162,7 @@ def render_lock_screen(wrap_html: str, password: str) -> str:
       <h1>DisciplinedCapital</h1>
       <p class="lock-hint">Inserisci la password per vedere il report.</p>
       <input type="password" id="lock-password" class="lock-input" autocomplete="current-password" autofocus required>
+      <label class="lock-remember"><input type="checkbox" id="lock-remember"> Ricorda su questo dispositivo</label>
       <button type="submit" class="lock-button">Accedi</button>
       <p id="lock-error" class="lock-error" hidden>Password errata, riprova.</p>
     </form>
@@ -1168,18 +1203,36 @@ def render_lock_screen(wrap_html: str, password: str) -> str:
     const lockScreen = document.getElementById("lock-screen");
     const app = document.getElementById("app");
 
+    const STORE_KEY = "dc-report-password";
+    function stored() {{ try {{ return localStorage.getItem(STORE_KEY); }} catch (e) {{ return null; }} }}
+    function remember(value) {{
+      try {{ value ? localStorage.setItem(STORE_KEY, value) : localStorage.removeItem(STORE_KEY); }} catch (e) {{}}
+    }}
+
+    async function unlock(password) {{
+      app.innerHTML = await decrypt(password);
+      lockScreen.remove();
+      app.hidden = false;
+      if (window.initReport) window.initReport();
+    }}
+
     form.addEventListener("submit", async (event) => {{
       event.preventDefault();
       errorEl.hidden = true;
       const password = document.getElementById("lock-password").value;
+      const keep = document.getElementById("lock-remember").checked;
       try {{
-        app.innerHTML = await decrypt(password);
-        lockScreen.remove();
-        app.hidden = false;
+        await unlock(password);
+        if (keep) remember(password);
       }} catch (err) {{
         errorEl.hidden = false;
       }}
     }});
+
+    const saved = stored();
+    if (saved) {{
+      unlock(saved).catch(() => remember(null));  // password cambiata: si richiede di nuovo
+    }}
   }})();
   </script>"""
 
@@ -1201,6 +1254,7 @@ def render_html(
     risk_html: str,
     paper_alternatives: list[dict],
     currencies: list[dict],
+    summary_html: str = "",
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1258,6 +1312,7 @@ def render_html(
       <div class="updated">Aggiornato il {now}</div>
     </header>
 {status_html}
+{summary_html}
 {regime_html}
     <section>
       <h2>Indici di mercato</h2>
@@ -1301,7 +1356,14 @@ def render_html(
 <head>
 <meta charset="utf-8">
 <title>DisciplinedCapital</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Capital">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
   :root {{
     --bg: #f5f6f8;
@@ -1546,6 +1608,63 @@ def render_html(
   .search-result-excerpt mark {{ background: var(--priority-bg, var(--accent-soft)); color: inherit; border-radius: 3px; }}
   .search-result-link {{ font-size: 0.82rem; color: var(--accent); text-decoration: none; font-weight: 600; }}
   .search-result-link:hover {{ text-decoration: underline; }}
+  .section-nav {{
+    position: sticky; top: 0; z-index: 10;
+    display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -1.5rem 1.5rem; padding: 0.6rem 1.5rem;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+  }}
+  .section-nav::-webkit-scrollbar {{ display: none; }}
+  .section-nav a {{
+    flex: none; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+    background: var(--card-bg); border: 1px solid var(--border); color: var(--text); text-decoration: none;
+  }}
+  .section-nav a:active {{ background: var(--accent-soft); }}
+  section {{ scroll-margin-top: 3.5rem; }}
+  section > h2 {{ display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }}
+  section.collapsible > h2 {{ cursor: pointer; user-select: none; }}
+  section.collapsible > h2::after {{ content: "▾"; color: var(--muted); font-size: 0.9rem; transition: transform 0.15s ease; }}
+  section.collapsible.collapsed > h2::after {{ transform: rotate(-90deg); }}
+  section.collapsed > *:not(h2) {{ display: none !important; }}
+  section.collapsed {{ margin-bottom: 1.2rem; }}
+  .views-table th:first-child {{ position: sticky; left: 0; background: var(--bg); z-index: 1; }}
+  .status-panel .views-table th:first-child {{ background: var(--card-bg); }}
+  .to-top {{
+    position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 20;
+    width: 2.75rem; height: 2.75rem; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; font-size: 1.2rem; box-shadow: var(--shadow-hover);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }}
+  .to-top.visible {{ opacity: 0.9; pointer-events: auto; }}
+  .lock-remember {{ display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+    font-size: 0.85rem; color: var(--muted); margin: -0.3rem 0 0.9rem; }}
+  @media (hover: none) {{
+    .card:hover, .bank-card:hover {{ transform: none; box-shadow: var(--shadow); }}
+    .news-list li:hover {{ background: none; }}
+  }}
+  @media (max-width: 700px) {{
+    body {{ padding: 1rem 0.9rem calc(4rem + env(safe-area-inset-bottom)); }}
+    .section-nav {{ margin: 0 -0.9rem 1.2rem; padding: 0.55rem 0.9rem; }}
+    header {{ margin-bottom: 1.2rem; padding-bottom: 0.9rem; }}
+    h1 {{ font-size: 1.45rem; }}
+    h2 {{ font-size: 1rem; margin-bottom: 0.8rem; }}
+    .grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1.8rem; }}
+    .bank-grid {{ grid-template-columns: 1fr; margin-bottom: 1.8rem; }}
+    .card, .bank-card {{ padding: 0.8rem 0.85rem; border-radius: 10px; }}
+    .card-name {{ font-size: 0.75rem; margin-bottom: 0.25rem; }}
+    .card-price {{ font-size: 1.12rem; overflow-wrap: anywhere; }}
+    .card-change {{ font-size: 0.76rem; flex-wrap: wrap; }}
+    .views-table {{ font-size: 0.8rem; }}
+    .views-table th, .views-table td {{ padding: 0.4rem 0.5rem; }}
+    .views-scroll {{ margin-left: -0.9rem; margin-right: -0.9rem; padding: 0 0.9rem; }}
+    .search-hint, .bank-risks {{ font-size: 0.8rem; }}
+    .news-section {{ margin-bottom: 1.6rem; }}
+    .news-list a {{ font-size: 0.92rem; }}
+    .search-form {{ flex-direction: column; }}
+    .search-input, .lock-input {{ font-size: 16px; }}
+    .status-panel {{ margin-bottom: 1.2rem; }}
+    footer {{ margin-top: 2rem; }}
+  }}
 </style>
 </head>
 <body>
@@ -1640,6 +1759,51 @@ def render_html(
     renderResults(resultsEl, scored, terms);
   }});
 }})();
+</script>
+<script>
+// Navigazione per il telefono: barra delle sezioni, sezioni richiudibili, torna su.
+// Va chiamata dopo che il report è visibile (anche dopo lo sblocco con password).
+window.initReport = function () {{
+  var wrap = document.querySelector(".wrap");
+  if (!wrap || wrap.dataset.ready) return;
+  wrap.dataset.ready = "1";
+  var mobile = window.matchMedia("(max-width: 700px)").matches;
+  var nav = document.createElement("nav");
+  nav.className = "section-nav";
+  var used = {{}};
+  wrap.querySelectorAll("section").forEach(function (section) {{
+    var h2 = section.querySelector(":scope > h2");
+    if (!h2) return;
+    var label = h2.textContent.trim();
+    var slug = label.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sezione";
+    while (used[slug]) slug += "-x";
+    used[slug] = true;
+    section.id = slug;
+    section.classList.add("collapsible");
+    if (mobile && !section.hasAttribute("data-open")) section.classList.add("collapsed");
+    h2.addEventListener("click", function () {{ section.classList.toggle("collapsed"); }});
+    var link = document.createElement("a");
+    link.href = "#" + slug;
+    link.textContent = label;
+    link.addEventListener("click", function (event) {{
+      event.preventDefault();
+      section.classList.remove("collapsed");
+      section.scrollIntoView({{ behavior: "smooth", block: "start" }});
+    }});
+    nav.appendChild(link);
+  }});
+  var header = wrap.querySelector("header");
+  if (header) header.after(nav);
+  var top = document.createElement("button");
+  top.className = "to-top";
+  top.type = "button";
+  top.setAttribute("aria-label", "Torna su");
+  top.textContent = "↑";
+  top.addEventListener("click", function () {{ window.scrollTo({{ top: 0, behavior: "smooth" }}); }});
+  document.body.appendChild(top);
+  window.addEventListener("scroll", function () {{ top.classList.toggle("visible", window.scrollY > 600); }}, {{ passive: true }});
+}};
+if (!document.getElementById("lock-screen")) window.initReport();
 </script>
 </body>
 </html>"""
@@ -1761,7 +1925,9 @@ def main():
             print(f"⚠️  rischio del portafoglio non calcolato ({exc})")
     if risk:
         print(f"      giornata brutta −{risk['bad_day_eur']:.0f} €, mese brutto −{risk['bad_month_eur']:.0f} €")
-    risk_html = render_risk_section(risk, stress, events.upcoming_earnings(), events.upcoming_macro(), held)
+    upcoming_earnings, upcoming_macro = events.upcoming_earnings(), events.upcoming_macro()
+    risk_html = render_risk_section(risk, stress, upcoming_earnings, upcoming_macro, held)
+    summary_html = render_summary_section(regime_state, paper_summary, risk, upcoming_macro, upcoming_earnings, held)
 
     system_status = build_system_status(
         indices + commodities + digital_assets + currencies, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
@@ -1777,7 +1943,7 @@ def main():
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
         growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
-        currencies,
+        currencies, summary_html,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

@@ -144,6 +144,7 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 - [ ] 9.2 Verifica automatica del degrado delle strategie
 - [ ] 9.3 Test automatici sulle parti che gestiscono rischio e denaro
 - [ ] 9.4 Manuale d'uso
+- [x] 9.5 Report comodo dal telefono: riquadro «In breve», barra delle sezioni, sezioni richiudibili, tabelle con la prima colonna fissa, icona sulla schermata Home, password ricordata se lo scegli (verificato a 390 px, tema chiaro e scuro)
 
 **Prodotto finito quando:** ogni giorno ricevi dati aggiornati e segnali spiegati, il tutor
 controlla le tue idee, ricorda ogni operazione e impara dai risultati, il rischio è sotto controllo e i risultati sono
