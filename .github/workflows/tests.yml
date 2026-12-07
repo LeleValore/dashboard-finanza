@@ -1,0 +1,29 @@
+name: Test automatici
+
+# Punto 9.3: a ogni modifica del codice si rifanno i test sulle parti che gestiscono
+# rischio e denaro (tasse, semaforo, limiti di perdita, backtest, diario, portafoglio
+# virtuale, HMM, controllo di salute). Se un test fallisce GitHub manda un'email.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: pip install -r requirements.txt pytest
+
+      - name: Esegue i test
+        run: python3 -m pytest -q tests

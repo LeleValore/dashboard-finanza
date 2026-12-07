@@ -78,3 +78,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Controllo di salute (punto 9.1): job separato, così un problema non blocca la
+  # pubblicazione del report ma fa diventare rossa l'esecuzione e GitHub manda un'email.
+  health:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scarica lo storico aggiornato
+        uses: actions/checkout@v4
+        with:
+          repository: LeleValore/dashboard-finanza-data
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+          path: data
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Controlla dati e modelli
+        env:
+          DATA_DIR: data
+        run: |
+          pip install -q numpy
+          python3 health.py --rigido

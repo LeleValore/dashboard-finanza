@@ -141,9 +141,9 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 ## Fase 9: Prodotto finito
 
-- [ ] 9.1 Monitoraggio: avviso se dati o modelli smettono di funzionare
+- [x] 9.1 Monitoraggio: avviso se dati o modelli smettono di funzionare (health.py: dati fermi, parti del report in errore, modelli sfidanti che battono quelli in uso; email da GitHub ogni mattina e Telegram ogni ora). Al primo giro ha trovato la chiave API di Claude non più valida dal 4/12
 - [ ] 9.2 Verifica automatica del degrado delle strategie
-- [ ] 9.3 Test automatici sulle parti che gestiscono rischio e denaro
+- [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 37 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
 - [ ] 9.4 Manuale d'uso
 - [x] 9.5 Report comodo dal telefono: riquadro «In breve», barra delle sezioni, sezioni richiudibili, tabelle con la prima colonna fissa, icona sulla schermata Home, password ricordata se lo scegli (verificato a 390 px, tema chiaro e scuro)
 

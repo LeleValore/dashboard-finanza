@@ -32,6 +32,7 @@ from pathlib import Path
 import requests
 
 import events
+import health
 import journal
 import market_history
 import paper_portfolio
@@ -152,6 +153,18 @@ def _regime_change() -> list[tuple[str, str]]:
              f"({rows[-1]['alarms']} segnali su {rows[-1]['available']} in allarme).\n{advice}")]
 
 
+def health_alerts() -> list[tuple[str, str]]:
+    """Dati o modelli fermi o in errore (punto 9.1): un messaggio al giorno per problema."""
+    today = datetime.date.today().isoformat()
+    found = []
+    for check in health.problems():
+        icon = "🔴" if check["critical"] else "🟡"
+        found.append((f"health:{check['name']}:{today}",
+                      f"{icon} <b>Controllo del sistema</b>: {_e(check['name'])}, {_e(check['detail'])}.\n"
+                      "Finché non si sistema, i numeri del report su questo punto potrebbero essere vecchi."))
+    return found
+
+
 def daily_alerts() -> list[tuple[str, str]]:
     today = datetime.date.today().isoformat()
     found = _regime_change()
@@ -216,7 +229,12 @@ def run(found: list[tuple[str, str]], extra: str | None = None) -> int:
 
 
 def find_chat() -> None:
-    updates = _telegram("getUpdates").get("result", [])
+    try:
+        updates = _telegram("getUpdates").get("result", [])
+    except requests.RequestException as exc:
+        # il messaggio d'errore conterrebbe l'URL con il token: non va stampato
+        print(f"Telegram non risponde ({type(exc).__name__}): controlla di aver copiato tutto il token.")
+        return
     chats = {u["message"]["chat"]["id"]: u["message"]["chat"].get("first_name", "") for u in updates if "message" in u}
     if not chats:
         print("Nessun messaggio trovato: apri il bot su Telegram, scrivigli /start e riprova.")
@@ -243,7 +261,11 @@ def main() -> None:
     if args.prova:
         print("inviato" if send("✅ Il tutor è collegato: da ora riceverai qui i suoi avvisi.") else "non inviato")
         return
-    found = trade_alerts()
+    try:
+        found = health_alerts() + trade_alerts()
+    except Exception as exc:  # un controllo rotto non deve fermare gli avvisi sulle operazioni
+        print(f"⚠️  controllo di salute non riuscito ({exc})")
+        found = trade_alerts()
     if args.giornaliero:
         found = daily_alerts() + found
     print(f"{run(found, digest() if args.giornaliero else None)} avvisi inviati")

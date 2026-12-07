@@ -303,7 +303,8 @@ def main() -> None:
     results, verdicts, _ = run_all()
     LAB_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS_FILE, index=False)
-    VERDICT_FILE.write_text(json.dumps(verdicts, indent=1, ensure_ascii=False), encoding="utf-8")
+    VERDICT_FILE.write_text(json.dumps({"date": pd.Timestamp.today().date().isoformat(), "verdicts": verdicts},
+                                       indent=1, ensure_ascii=False), encoding="utf-8")
     columns = ["blocco", "modello", "rendimento_annuo", "rendimento_netto_tasse", "volatilita", "sharpe",
                "max_drawdown", "turnover_annuo", *[f"sharpe_{p[0]}" for p in PERIODS + BTC_PERIODS]]
     with pd.option_context("display.width", 260, "display.max_columns", None, "display.float_format", "{:.3f}".format):

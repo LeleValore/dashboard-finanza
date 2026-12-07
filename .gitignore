@@ -8,3 +8,4 @@ knowledge_base/
 .DS_Store
 data/
 prices/
+.pytest_cache/
