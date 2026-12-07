@@ -99,6 +99,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
 - [x] 5.7 Percorso didattico legato alle tue operazioni: 13 lezioni, consigliate in base a errori e avvisi del semaforo, con gli esempi dal diario
 - [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 8 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
+- [ ] 5.9 Valutazione del giorno (market_view.py): JSON strutturato con rating da strong sell a strong buy (o null) per 62 strumenti da trend, momentum e view delle banche, rischio a parte (regime e movimento atteso), eventi e portafoglio; commento scritto da Claude sul JSON, nel report e nella chat. Verifica dal 2008: il rating descrive ma non prevede (strong buy meno strong sell +0,0 punti, t 0,05), e l'LLM lo deve dire. Manca: commento verificato con una chiave API valida
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 

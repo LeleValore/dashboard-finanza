@@ -42,6 +42,7 @@ import forex
 import growth_screener
 import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
 import market_history
+import market_view
 import model_lab
 import paper_portfolio
 import portfolio_risk
@@ -939,6 +940,95 @@ REGIME_DISPLAY = {
 }
 
 
+RATING_TONES = {"strong buy": "positive", "buy": "positive", "neutral": "neutral", "sell": "negative",
+                "strong sell": "negative", None: "neutral"}
+RATING_CLASSES = {"etf": "ETF del portafoglio", "indice": "Indici", "azione": "Aziende in crescita",
+                  "crypto": "Crypto", "materia prima": "Materie prime"}
+
+
+def _markdown_html(text: str) -> str:
+    """Il commento di Claude in HTML: titoli ##, elenchi con - e grassetto **. Prima si
+    fa l'escape di tutto, così il testo non può inserire codice nella pagina."""
+    out, in_list = [], False
+    for raw in text.splitlines():
+        line = html.escape(raw.strip())
+        line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line)
+        is_item = line.startswith("- ") or line.startswith("* ")
+        if in_list and not is_item:
+            out.append("</ul>")
+            in_list = False
+        if not line:
+            continue
+        if line.startswith("#"):
+            out.append(f"<h3>{line.lstrip('#').strip()}</h3>")
+        elif is_item:
+            if not in_list:
+                out.append('<ul class="bank-risks">')
+                in_list = True
+            out.append(f"<li>{line[2:]}</li>")
+        else:
+            out.append(f'<p class="bank-summary">{line}</p>')
+    if in_list:
+        out.append("</ul>")
+    return "\n".join(out)
+
+
+def render_market_view_section(view: dict | None) -> str:
+    """Valutazione del giorno: commento di Claude sul JSON e rating di ogni strumento."""
+    if not view:
+        return ""
+    check = view["verifica"]["orizzonti"]["1_mese"]
+    levels = {r["rating"]: r for r in check["per_rating"]}
+    best, worst = levels.get("strong buy"), levels.get("strong sell")
+    honesty = ""
+    if best and worst:
+        honesty = (f"Quanto vale il rating: dal 2008, il mese dopo uno strong buy in media {best['rendimento_medio'] * 100:+.1f}%, "
+                   f"dopo uno strong sell {worst['rendimento_medio'] * 100:+.1f}%; rispetto agli strumenti della stessa classe la "
+                   f"differenza è {check['strong_buy_meno_strong_sell'] * 100:+.1f} punti (t statistico {check['t_statistico']}). "
+                   + ("Non prevede il prezzo: descrive dove si trova ogni strumento rispetto alle regole del piano."
+                      if abs(check["t_statistico"] or 0) < 2 else "La differenza è significativa."))
+    comment = (_markdown_html(view["commento"]) if view.get("commento") else
+               '<p class="search-hint">Commento scritto non disponibile oggi: serve una chiave API di Claude valida '
+               '(ANTHROPIC_API_KEY). Il JSON e i rating qui sotto sono comunque aggiornati.</p>')
+    groups = ""
+    for kind, label in RATING_CLASSES.items():
+        rows = [r for r in view["strumenti"] if r["classe"] == kind]
+        if not rows:
+            continue
+        order = {name: i for i, name in enumerate(reversed(market_view.RATINGS))}
+        rows.sort(key=lambda r: order.get(r["rating"], 99))
+        body = ""
+        for r in rows:
+            bank = r.get("view_banche")
+            risk = r.get("rischio") or {}
+            gap = "–" if r.get("distanza_media_200") is None else f"{r['distanza_media_200'] * 100:+.1f}%"
+            momentum = "–" if r.get("momentum_6_mesi") is None else f"{r['momentum_6_mesi'] * 100:+.1f}%"
+            banks = "–" if not bank else f"{bank['media']:+.1f}"
+            risk_text = f"{risk.get('livello') or '–'}, {risk.get('volatilita') or '–'}"
+            body += (f'<tr><th scope="row">{html.escape(str(r["nome"]))} <span class="stance-empty">{html.escape(r["ticker"])}</span></th>'
+                     f'<td><span class="stance {RATING_TONES[r["rating"]]}">{html.escape(r["rating"] or "n.d.")}</span></td>'
+                     f"<td>{gap}</td><td>{momentum}</td><td>{banks}</td><td>{html.escape(risk_text)}</td></tr>")
+        groups += f"""
+      <h3>{label}</h3>
+      <div class="views-scroll">
+        <table class="views-table">
+          <thead><tr><th>Strumento</th><th>Rating</th><th>Dalla media 200</th><th>6 mesi</th><th>Banche</th><th>Rischio</th></tr></thead>
+          <tbody>{body}</tbody>
+        </table>
+      </div>"""
+    counts = view["conteggio_rating"]
+    summary = " · ".join(f"{name} {counts.get(name, 0)}" for name in reversed(market_view.RATINGS))
+    return f"""
+    <section data-open>
+      <h2>🧭 Valutazione del giorno</h2>
+      <p class="search-hint">Scritta da Claude leggendo solo il JSON del giorno (market_view/{html.escape(view['data'])}.json): regime, seconda opinione HMM, rating, view delle banche, eventi e portafoglio. Suggerimenti da valutare, non ordini.</p>
+      {comment}
+      <h3>Rating degli strumenti</h3>
+      <p class="search-hint">{html.escape(summary)}. Rating da trend (media 200 giorni), momentum a 6 mesi nella sua classe e view delle banche; il rischio (regime e movimento atteso) è a parte perché dice quanto esporsi, non dove va il prezzo. {html.escape(honesty)}</p>
+      {groups}
+    </section>"""
+
+
 def render_summary_section(regime_state: dict | None, paper_summary: dict | None, risk: dict | None,
                            macro: list[dict], earnings: list[dict], held: set[str]) -> str:
     """«In breve»: le quattro cose da guardare per prime, pensate per lo schermo del telefono."""
@@ -1267,6 +1357,7 @@ def render_html(
     paper_alternatives: list[dict],
     currencies: list[dict],
     summary_html: str = "",
+    market_view_html: str = "",
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1325,6 +1416,7 @@ def render_html(
     </header>
 {status_html}
 {summary_html}
+{market_view_html}
 {regime_html}
     <section>
       <h2>Indici di mercato</h2>
@@ -1946,6 +2038,23 @@ def main():
     upcoming_earnings, upcoming_macro = events.upcoming_earnings(), events.upcoming_macro()
     risk_html = render_risk_section(risk, stress, upcoming_earnings, upcoming_macro, held)
     summary_html = render_summary_section(regime_state, paper_summary, risk, upcoming_macro, upcoming_earnings, held)
+    market_view_html = ""
+    try:
+        universe = {}
+        for group, kind in ((INDICES, "indice"), (PORTFOLIO_INSTRUMENTS, "etf"), (COMMODITIES, "materia prima"),
+                            (DIGITAL_ASSETS, "crypto"), (growth_screener.tracked_companies(), "azione")):
+            for name, ticker in group.items():
+                universe.setdefault(ticker, (name, kind))
+        snapshot = market_view.build_snapshot(universe, regime_state, consensus, volatility_rows, paper_summary, risk,
+                                              upcoming_macro, upcoming_earnings)
+        view_text = market_view.commentary(snapshot)
+        market_view.save(snapshot, view_text)
+        market_view_html = render_market_view_section({**snapshot, "commento": view_text})
+        counts = snapshot["conteggio_rating"]
+        print(f"      valutazione del giorno: {counts['strong buy']} strong buy, {counts['strong sell']} strong sell, "
+              f"commento {'scritto' if view_text else 'non disponibile'}")
+    except Exception as exc:
+        print(f"⚠️  valutazione del giorno non calcolata ({type(exc).__name__}: {exc})")
 
     system_status = build_system_status(
         indices + commodities + digital_assets + currencies, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
@@ -1961,7 +2070,7 @@ def main():
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
         growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
-        currencies, summary_html,
+        currencies, summary_html, market_view_html,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

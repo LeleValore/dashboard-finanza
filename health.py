@@ -122,8 +122,20 @@ def model_lab_checks() -> list[dict]:
     return checks
 
 
+def market_view_checks() -> list[dict]:
+    """Valutazione del giorno: c'è ed è stata scritta dall'LLM?"""
+    date = _last_dated_file(DATA_DIR / "market_view", "????-??-??.json")
+    if date is None:
+        return [{"name": "Valutazione del giorno", "ok": False, "critical": False, "detail": "mai calcolata"}]
+    view = json.loads((DATA_DIR / "market_view" / f"{date}.json").read_text(encoding="utf-8"))
+    check = _check("Valutazione del giorno", date, (_today() - date).days, MAX_CALENDAR_DAYS, "giorni", False)
+    if check["ok"] and not view.get("commento"):
+        check = {**check, "ok": False, "detail": "rating calcolati ma commento scritto mancante (chiave API di Claude?)"}
+    return [check]
+
+
 def run_checks() -> list[dict]:
-    return freshness_checks() + report_component_checks() + model_lab_checks()
+    return freshness_checks() + report_component_checks() + model_lab_checks() + market_view_checks()
 
 
 def problems(checks: list[dict] | None = None) -> list[dict]:
