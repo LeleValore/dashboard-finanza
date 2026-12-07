@@ -10,20 +10,20 @@ funziona ed è stato verificato. Una fase si chiude solo se supera il suo contro
 
 ## A che punto siamo (07/12/2026)
 
-**50 punti su 64.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 9, fase 7 (prova con
+**50 punti su 63.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 8, fase 7 (prova con
 denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 5.
 
 | Fase | Stato |
 |---|---|
 | 0 Dati · 1 Regole · 2 Rischio · 3 Modelli · 4 Strategie · 6 Second brain | ✅ chiuse |
-| 5 Il tutor | 7/9: mancano Telegram (5.5) e il commento del giorno verificato (5.9) |
+| 5 Il tutor | 7/8: manca solo Telegram (5.5) |
 | 7 Prova con denaro fittizio | in corso: giorno 9 di 91, 0 operazioni a breve su 100 |
 | 8 Denaro vero | si apre solo se la fase 7 è superata |
 | 9 Prodotto finito | 3/5: mancano 9.2 degrado delle strategie e 9.4 manuale |
 
 **Da fare da parte tua:**
 1. Nuova chiave API di Claude: quella attuale non funziona dal 4/12, sono fermi sentiment,
-   riassunti delle banche, commento del giorno e chat (`gh secret set ANTHROPIC_API_KEY`, poi `.env`).
+   riassunti delle banche e chat (`gh secret set ANTHROPIC_API_KEY`, poi `.env`).
 2. Bot Telegram: GUIDA_TELEGRAM.md, poi `./telegram.sh collega`.
 3. Operazioni nel diario dell'app: ne servono circa 8 a settimana per arrivare a 100 entro fine prova.
 
@@ -121,8 +121,7 @@ Il codice degli esperimenti 3.1-3.6 (signals_dataset.py, signal_models.py, times
 - [ ] 5.5 Avvisi su telefono per segnali e stop: pronti (alerts.py, ogni ora e ogni mattina su GitHub); manca il bot, da creare con GUIDA_TELEGRAM.md e `./telegram.sh collega`
 - [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
 - [x] 5.7 Percorso didattico legato alle tue operazioni: 13 lezioni, consigliate in base a errori e avvisi del semaforo, con gli esempi dal diario
-- [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 10 strumenti che leggono i dati del progetto (dal 7/12 anche la valutazione del giorno), conversazioni salvate nello storico
-- [ ] 5.9 Valutazione del giorno (market_view.py): JSON strutturato con rating da strong sell a strong buy (o null) per 62 strumenti da trend, momentum e view delle banche, rischio a parte (regime e movimento atteso), eventi e portafoglio; commento scritto da Claude sul JSON, nel report e nella chat. Verifica dal 2008: il rating descrive ma non prevede (strong buy meno strong sell +0,0 punti, t 0,05), e l'LLM lo deve dire. Manca: commento verificato con una chiave API valida
+- [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 9 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 
@@ -169,7 +168,7 @@ Al 07/12/2026: giorno 9 di 91; portafoglio principale +2,6% contro +2,1% del con
 
 - [x] 9.1 Monitoraggio: avviso se dati o modelli smettono di funzionare (health.py: dati fermi, parti del report in errore, modelli sfidanti che battono quelli in uso; email da GitHub ogni mattina e Telegram ogni ora). Al primo giro ha trovato la chiave API di Claude non più valida dal 4/12
 - [ ] 9.2 Verifica automatica del degrado delle strategie
-- [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 51 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute, rating della valutazione del giorno), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
+- [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 37 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
 - [ ] 9.4 Manuale d'uso
 - [x] 9.5 Report comodo dal telefono: riquadro «In breve», barra delle sezioni, sezioni richiudibili, tabelle con la prima colonna fissa, icona sulla schermata Home, password ricordata se lo scegli (verificato a 390 px, tema chiaro e scuro)
 

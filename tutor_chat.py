@@ -22,7 +22,6 @@ import events
 import journal
 import knowledge_base
 import learning
-import market_view
 import memory
 import regime
 import risk_rules
@@ -122,14 +121,6 @@ TOOLS = [
         "input_schema": {"type": "object", "properties": {}},
     },
     {
-        "name": "valutazione_mercato",
-        "description": "La valutazione del giorno (market_view): rating da strong sell a strong buy di ogni strumento seguito, con segnali, rischio e motivi, il commento scritto di oggi e la verifica storica di quanto vale il rating. Con ticker restituisce solo quello strumento. Ricorda che il rating descrive la situazione rispetto alle regole del piano e non prevede il prezzo.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"ticker": {"type": "string", "description": "Opzionale, es. NVDA o BTC-USD"}},
-        },
-    },
-    {
         "name": "cerca_report_banche",
         "description": "Cerca parole chiave nei report PDF delle banche e restituisce brevi estratti con banca, data e link.",
         "input_schema": {
@@ -192,22 +183,6 @@ def _search(words: str) -> list[dict]:
     return [doc for _, doc in sorted(scored, key=lambda s: -s[0])[:SEARCH_RESULTS]]
 
 
-def _market_view(ticker: str | None) -> dict:
-    view = market_view.latest()
-    if view is None:
-        return {"errore": "valutazione non ancora calcolata: arriva con il report del mattino"}
-    check = view["verifica"]["orizzonti"]["1_mese"]
-    base = {"data": view["data"], "verifica_1_mese": {"strong_buy_meno_strong_sell": check["strong_buy_meno_strong_sell"],
-                                                     "t_statistico": check["t_statistico"]}}
-    if ticker:
-        wanted = ticker.strip().upper()
-        row = next((r for r in view["strumenti"] if r["ticker"].upper() == wanted), None)
-        return {**base, "strumento": row or f"{wanted} non è tra gli strumenti seguiti"}
-    compact = [{"ticker": r["ticker"], "nome": r["nome"], "rating": r["rating"]} for r in view["strumenti"]]
-    return {**base, "mercato": view["mercato"], "conteggio_rating": view["conteggio_rating"],
-            "strumenti": compact, "commento": view.get("commento")}
-
-
 def run_tool(name: str, args: dict):
     if name == "valuta_operazione":
         result = risk_rules.evaluate_trade(args["ticker"].strip().upper(), args["prezzo"], args["stop"],
@@ -230,8 +205,6 @@ def run_tool(name: str, args: dict):
                 for l in learning.path()]
     if name == "cerca_report_banche":
         return _search(args["parole"])
-    if name == "valutazione_mercato":
-        return _market_view(args.get("ticker"))
     raise ValueError(f"strumento sconosciuto: {name}")
 
 
