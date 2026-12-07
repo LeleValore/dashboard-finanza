@@ -10,9 +10,10 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-VENV_DIR=".venv"
+# L'ambiente sta fuori dal Desktop: iCloud toglie i file dal disco e rende Python lentissimo.
+VENV_DIR="$HOME/.venvs/dashboard-finanza"
 
-if [ ! -d "$VENV_DIR" ]; then
+if [ ! -x "$VENV_DIR/bin/python" ]; then
   echo "Primo avvio: creo l'ambiente Python in $VENV_DIR ..."
   python3 -m venv "$VENV_DIR"
 fi

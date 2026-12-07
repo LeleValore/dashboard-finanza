@@ -16,13 +16,13 @@ Rilancia lo script quando vuoi dati aggiornati (es. ogni mattina).
 from __future__ import annotations
 
 import argparse
-import base64  # NUOVO: per incorporare salt/iv/ciphertext nell'HTML della password gate
+import base64  # per incorporare salt/iv/ciphertext nell'HTML della password gate
 import datetime
 import difflib
-import html  # NUOVO: per fare l'escape di testo scrappato prima di iniettarlo nell'HTML
+import html  # per fare l'escape di testo scrappato prima di iniettarlo nell'HTML
 import json
 import os
-import re  # NUOVO: usato per lo scraping mirato del calendario Myfxbook
+import re  # usato per lo scraping mirato del calendario Myfxbook
 import sys
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -31,8 +31,8 @@ from zoneinfo import ZoneInfo
 
 import feedparser
 import requests
-from bs4 import BeautifulSoup  # NUOVO: parsing HTML per scraping mirato e bank report
-from cryptography.hazmat.primitives import hashes  # NUOVO: cifratura password gate
+from bs4 import BeautifulSoup  # parsing HTML per scraping mirato e bank report
+from cryptography.hazmat.primitives import hashes  # cifratura password gate
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
@@ -40,7 +40,7 @@ import bank_views
 import events
 import forex
 import growth_screener
-import knowledge_base  # NUOVO: ingestion PDF dei Giganti per l'assistente locale
+import knowledge_base  # ingestion PDF dei Giganti per l'assistente locale
 import market_history
 import market_view
 import model_lab
@@ -65,7 +65,7 @@ INDICES = {
     "Nikkei 225": "^N225",
 }
 
-# NUOVO: materie prime seguite, con ticker Yahoo Finance verificati.
+# Materie prime seguite, con ticker Yahoo Finance verificati.
 # L'uranio non ha un future scambiato su Yahoo Finance (UX=F risulta delistato),
 # quindi si usa come proxy l'ETF URA (Global X Uranium).
 COMMODITIES = {
@@ -81,7 +81,7 @@ COMMODITIES = {
     "Grano": "ZW=F",
 }
 
-# NUOVO: principali criptovalute seguite, ticker Yahoo Finance.
+# Principali criptovalute seguite, ticker Yahoo Finance.
 DIGITAL_ASSETS = {
     "Bitcoin": "BTC-USD",
     "Ethereum": "ETH-USD",
@@ -134,9 +134,9 @@ NEWS_FEEDS = {
     ],
     "Economia": [
         ("ANSA Economia", "https://www.ansa.it/sito/notizie/economia/economia_rss.xml"),
-        ("Il Sole 24 Ore - Economia", "https://www.ilsole24ore.com/rss/economia.xml"),  # NUOVO
+        ("Il Sole 24 Ore - Economia", "https://www.ilsole24ore.com/rss/economia.xml"),
     ],
-    # NUOVO: le quattro sezioni seguenti coprono le "sezioni di interesse" richieste
+    # Le quattro sezioni seguenti coprono le "sezioni di interesse" richieste
     # (mercati per area geografica + macroeconomia globale). Per "Mercati Emergenti"
     # non esiste un feed RSS dedicato affidabile: si usa Asia (componente principale
     # degli emergenti) come miglior approssimazione disponibile via RSS pubblico.
@@ -165,7 +165,7 @@ NEWS_FEEDS = {
     ],
 }
 
-# NUOVO: categoria "sintetica" popolata via scraping mirato (non RSS) invece che
+# Categoria "sintetica" popolata via scraping mirato (non RSS) invece che
 # tramite NEWS_FEEDS, ma con la stessa struttura dati delle altre news così da
 # riusare score_news_item / dedup_news / render_news_item senza modifiche.
 SCRAPED_NEWS_CATEGORY = "Calendario Economico"
@@ -173,7 +173,7 @@ MYFXBOOK_CALENDAR_URL = "https://www.myfxbook.com/forex-economic-calendar"
 FOREXFACTORY_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 SCRAPING_LIMIT = 8
 
-# NUOVO: header "da browser" usati per lo scraping mirato (Myfxbook,
+# Header "da browser" usati per lo scraping mirato (Myfxbook,
 # pagine insight delle banche). Alcuni siti rispondono 403 alle richieste con un
 # User-Agent generico; con questi header quasi tutti i target rispondono 200.
 # NOTA: verificare periodicamente Termini di Servizio e robots.txt dei siti scrappati
@@ -187,7 +187,7 @@ SCRAPING_HEADERS = {
     "Referer": "https://www.google.com/",
 }
 
-# NUOVO: pagine pubbliche di market outlook/insight per il riassunto "Bank Report".
+# Pagine pubbliche di market outlook/insight per il riassunto "Bank Report".
 # UBS e Citadel bloccano (403) le richieste dirette al momento della stesura: restano
 # in lista per il fallback silenzioso richiesto, verranno semplicemente omesse dalla
 # sezione finché non si userà un fetch autenticato o un browser reale.
@@ -256,7 +256,7 @@ DEDUP_SIMILARITY_THRESHOLD = 0.85
 # Se True e la variabile d'ambiente ANTHROPIC_API_KEY è impostata, chiede
 # all'API Anthropic un sentiment sintetico per le notizie ad alta priorità.
 ENABLE_SENTIMENT = True
-# NUOVO: come sopra, ma per il riassunto operativo dei bank report.
+# Come sopra, ma per il riassunto operativo dei bank report.
 ENABLE_BANK_SUMMARY = True
 SENTIMENT_MODEL = "claude-haiku-5-5"
 
@@ -268,7 +268,7 @@ DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR)
 DAYS_DIR = DATA_DIR / "days"
 CALENDAR_DIR = DATA_DIR / "calendar"
 
-# NUOVO: se impostata (variabile d'ambiente SITE_PASSWORD), il contenuto del
+# Se impostata (variabile d'ambiente SITE_PASSWORD), il contenuto del
 # report viene cifrato (AES-GCM, chiave derivata via PBKDF2) e mostrato solo a
 # chi inserisce questa password nella pagina. Senza SITE_PASSWORD il report
 # viene generato in chiaro come prima, con un avviso a console.
@@ -306,7 +306,7 @@ def _fetch_one_index(name: str, ticker: str) -> dict:
 def fetch_quotes(mapping: dict[str, str]) -> list[dict]:
     """Scarica prezzo e variazione per un gruppo di ticker Yahoo Finance.
 
-    Generica su INDICES e COMMODITIES: NUOVO rispetto alla versione originale,
+    Generica su INDICES e COMMODITIES,
     che aveva una fetch_indices() dedicata solo agli indici.
     """
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
@@ -351,7 +351,7 @@ def fetch_news() -> dict:
 
 
 # ----------------------------------------------------------------------
-# NUOVO — SCRAPING MIRATO: CALENDARIO ECONOMICO MYFXBOOK
+# SCRAPING MIRATO: CALENDARIO ECONOMICO MYFXBOOK
 # ----------------------------------------------------------------------
 
 def fetch_myfxbook_calendar(limit: int = SCRAPING_LIMIT) -> list[dict]:
@@ -463,7 +463,7 @@ def fetch_scraped_news() -> tuple[list[dict], bool]:
 
 
 # ----------------------------------------------------------------------
-# NUOVO — BANK REPORT: SCRAPING + RIASSUNTO OPERATIVO
+# BANK REPORT: SCRAPING + RIASSUNTO OPERATIVO
 # ----------------------------------------------------------------------
 
 def fetch_bank_page(name: str, url: str) -> dict | None:
@@ -620,7 +620,7 @@ def process_news(news: dict) -> tuple[dict, list[dict]]:
         processed[category] = items
         high_priority.extend(
             i for i in items
-            if i["relevance_score"] >= PRIORITY_THRESHOLD or i.get("force_priority")  # NUOVO: force_priority
+            if i["relevance_score"] >= PRIORITY_THRESHOLD or i.get("force_priority")
         )
 
     high_priority.sort(key=lambda i: i["relevance_score"], reverse=True)
@@ -651,11 +651,11 @@ def _format_quote_line(q: dict) -> str:
 
 def save_history(
     indices: list[dict],
-    commodities: list[dict],  # NUOVO
-    digital_assets: list[dict],  # NUOVO
+    commodities: list[dict],
+    digital_assets: list[dict],
     news: dict,
     high_priority: list[dict],
-    bank_reports: list[dict],  # NUOVO
+    bank_reports: list[dict],
     system_status: list[dict],
 ) -> tuple[Path, Path]:
     """Salva un resoconto della run odierna in days/AAAA-MM-GG.txt e .json.
@@ -678,19 +678,19 @@ def save_history(
         lines.append(_format_quote_line(idx))
     lines.append("")
 
-    lines.append("MATERIE PRIME")  # NUOVO
+    lines.append("MATERIE PRIME")
     lines.append("-" * 13)
     for c in commodities:
         lines.append(_format_quote_line(c))
     lines.append("")
 
-    lines.append("DIGITAL ASSET")  # NUOVO
+    lines.append("DIGITAL ASSET")
     lines.append("-" * 13)
     for d in digital_assets:
         lines.append(_format_quote_line(d))
     lines.append("")
 
-    if bank_reports:  # NUOVO
+    if bank_reports:
         lines.append("GIGANTI")
         lines.append("-" * 7)
         for b in bank_reports:
@@ -714,11 +714,11 @@ def save_history(
         "date": today,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "indices": [{k: v for k, v in idx.items()} for idx in indices],
-        "commodities": [{k: v for k, v in c.items()} for c in commodities],  # NUOVO
-        "digital_assets": [{k: v for k, v in d.items()} for d in digital_assets],  # NUOVO
+        "commodities": [{k: v for k, v in c.items()} for c in commodities],
+        "digital_assets": [{k: v for k, v in d.items()} for d in digital_assets],
         "news": news,
         "high_priority": high_priority,
-        "bank_report": bank_reports,  # NUOVO
+        "bank_report": bank_reports,
         "system_status": system_status,
     }
     json_path.write_text(json.dumps(json_data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
@@ -771,7 +771,7 @@ def render_news_item(item: dict) -> str:
         </li>"""
 
 
-def render_bank_card(item: dict) -> str:  # NUOVO
+def render_bank_card(item: dict) -> str:
     return f"""
         <div class="bank-card">
           <div class="bank-name">{html.escape(item['bank'])}</div>
@@ -1341,12 +1341,12 @@ def render_lock_screen(wrap_html: str, password: str) -> str:
 
 def render_html(
     indices: list[dict],
-    commodities: list[dict],  # NUOVO
-    digital_assets: list[dict],  # NUOVO
+    commodities: list[dict],
+    digital_assets: list[dict],
     news: dict,
     high_priority: list[dict],
-    bank_reports: list[dict],  # NUOVO
-    search_index: list[dict],  # NUOVO
+    bank_reports: list[dict],
+    search_index: list[dict],
     consensus: dict,
     growth_rows: list[dict],
     paper_summary: dict | None,
@@ -1361,11 +1361,11 @@ def render_html(
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
-    commodities_html = "\n".join(render_index_card(c) for c in commodities)  # NUOVO
-    digital_assets_html = "\n".join(render_index_card(d) for d in digital_assets)  # NUOVO
+    commodities_html = "\n".join(render_index_card(c) for c in commodities)
+    digital_assets_html = "\n".join(render_index_card(d) for d in digital_assets)
     currencies_html = "\n".join(render_index_card(c) for c in currencies)
 
-    bank_html = ""  # NUOVO
+    bank_html = ""
     if bank_reports:
         cards_html = "\n".join(render_bank_card(b) for b in bank_reports)
         bank_html = f"""
@@ -1938,7 +1938,7 @@ def main():
     print("[1/11] Scarico indici di mercato, materie prime e digital asset...")
     indices = fetch_quotes(INDICES)
     commodities = fetch_quotes(COMMODITIES)
-    digital_assets = fetch_quotes(DIGITAL_ASSETS)  # NUOVO
+    digital_assets = fetch_quotes(DIGITAL_ASSETS)
     currencies = fetch_quotes(forex.PAIRS)
     ok_indices = sum(1 for i in indices if not i["error"])
     ok_commodities = sum(1 for c in commodities if not c["error"])

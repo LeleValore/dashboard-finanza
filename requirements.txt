@@ -3,8 +3,7 @@ pandas  # storico prezzi, backtest, selezione aziende
 feedparser
 requests
 beautifulsoup4
-anthropic  # opzionale: serve solo se ENABLE_SENTIMENT = True in generate_report.py
+anthropic  # Claude: sentiment, riassunti e view dei PDF delle banche, valutazione del giorno, chat del tutor
 cryptography  # cifratura del report quando è impostata SITE_PASSWORD
 pypdf  # estrazione testo dai PDF dei bank report per la knowledge base
-scikit-learn  # solo per signal_models.py (modelli di segnale, non usato dal report giornaliero)
 flask  # app del tutor (app/server.py)

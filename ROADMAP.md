@@ -8,6 +8,27 @@ compito è darti un vantaggio misurabile e impedirti gli errori che costano di p
 **Come si usa:** lavoriamo un punto alla volta, in ordine. Un punto si spunta solo quando
 funziona ed è stato verificato. Una fase si chiude solo se supera il suo controllo.
 
+## A che punto siamo (07/12/2026)
+
+**50 punti su 64.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 9, fase 7 (prova con
+denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 5.
+
+| Fase | Stato |
+|---|---|
+| 0 Dati · 1 Regole · 2 Rischio · 3 Modelli · 4 Strategie · 6 Second brain | ✅ chiuse |
+| 5 Il tutor | 7/9: mancano Telegram (5.5) e il commento del giorno verificato (5.9) |
+| 7 Prova con denaro fittizio | in corso: giorno 9 di 91, 0 operazioni a breve su 100 |
+| 8 Denaro vero | si apre solo se la fase 7 è superata |
+| 9 Prodotto finito | 3/5: mancano 9.2 degrado delle strategie e 9.4 manuale |
+
+**Da fare da parte tua:**
+1. Nuova chiave API di Claude: quella attuale non funziona dal 4/12, sono fermi sentiment,
+   riassunti delle banche, commento del giorno e chat (`gh secret set ANTHROPIC_API_KEY`, poi `.env`).
+2. Bot Telegram: GUIDA_TELEGRAM.md, poi `./telegram.sh collega`.
+3. Operazioni nel diario dell'app: ne servono circa 8 a settimana per arrivare a 100 entro fine prova.
+
+**Prossimo lavoro del tutor:** 9.2 controllo automatico del degrado delle strategie, poi 9.4 manuale d'uso.
+
 ## Regole del prodotto
 
 - **Il rischio viene prima del guadagno.** Massimo 1% del patrimonio per operazione,
@@ -67,7 +88,7 @@ a essere spenta se non dimostra un vantaggio.
 
 ## Fase 3: Modelli di segnale ✅
 
-- [x] 3.1 Dataset di variabili senza informazioni dal futuro: 59.000 righe settimanali su 49 strumenti (signals_dataset.py)
+- [x] 3.1 Dataset di variabili senza informazioni dal futuro: 59.000 righe settimanali su 49 strumenti
 - [x] 3.2 Etichette a tripla barriera: obiettivo, stop o scadenza, con stop a 1 movimento atteso e obiettivo a 2
 - [x] 3.3 Regressione multinomiale con validazione walk-forward dal 2012: previsioni migliori del caso, ma non batte le regole semplici a parità di filtro sui costi
 - [x] 3.4 Gradient boosting come sfidante (versione di scikit-learn, stesso algoritmo di LightGBM): fa peggio della regressione
@@ -78,6 +99,8 @@ a essere spenta se non dimostra un vantaggio.
 **Controllo:** almeno un modello batte le regole semplici fuori campione, al netto dei costi. Se nessuno ci riesce, restano le regole semplici.
 
 **Esito (29/11/2026):** nessun modello, Timestral compreso, batte le regole semplici; restano le regole semplici. Lezione principale: con posizioni da 100 € la commissione fissa rende in perdita quasi tutte le operazioni a una settimana.
+
+Il codice degli esperimenti 3.1-3.6 (signals_dataset.py, signal_models.py, timestral_eval.py) è stato tolto il 07/12/2026 perché non serve al sistema: si recupera dalla cronologia di git, per esempio con `git show a7bd544:signal_models.py`. model_lab.py (3.7) resta perché il confronto si ripete ogni mese.
 
 ## Fase 4: Strategie per orizzonte ✅
 
@@ -95,10 +118,10 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 5.2 Scheda operazione: motivo, ingresso, stop, obiettivo, dimensione, invalidazione, con stop e obiettivo proposti dal movimento atteso
 - [x] 5.3 Controllo delle tue idee: semaforo su un'operazione prima che tu la faccia, nell'app
 - [x] 5.4 Diario delle operazioni con motivo, emozioni, fotografia del mercato ed esito, salvato nello storico privato
-- [ ] 5.5 Avvisi su telefono per segnali e stop
+- [ ] 5.5 Avvisi su telefono per segnali e stop: pronti (alerts.py, ogni ora e ogni mattina su GitHub); manca il bot, da creare con GUIDA_TELEGRAM.md e `./telegram.sh collega`
 - [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
 - [x] 5.7 Percorso didattico legato alle tue operazioni: 13 lezioni, consigliate in base a errori e avvisi del semaforo, con gli esempi dal diario
-- [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 8 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
+- [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 10 strumenti che leggono i dati del progetto (dal 7/12 anche la valutazione del giorno), conversazioni salvate nello storico
 - [ ] 5.9 Valutazione del giorno (market_view.py): JSON strutturato con rating da strong sell a strong buy (o null) per 62 strumenti da trend, momentum e view delle banche, rischio a parte (regime e movimento atteso), eventi e portafoglio; commento scritto da Claude sul JSON, nel report e nella chat. Verifica dal 2008: il rating descrive ma non prevede (strong buy meno strong sell +0,0 punti, t 0,05), e l'LLM lo deve dire. Manca: commento verificato con una chiave API valida
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
@@ -122,6 +145,8 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 **In corso dal 29/11/2026.** Il tutor misura ogni giorno i cinque punti (trial.py, pagina Prova dell'app, riepilogo su Telegram il primo di ogni mese). I punti si spuntano solo a fine prova, con il verdetto.
 
+Al 07/12/2026: giorno 9 di 91; portafoglio principale +2,6% contro +2,1% del confronto, variante Nasdaq +1,5%; novembre +1,1%, dentro la fascia normale del backtest; calo massimo −0,7%; operazioni a breve chiuse nel diario 0 su 100. A metà gennaio si decide se la soglia di 100 è raggiungibile.
+
 - [ ] 7.1 Almeno 3 mesi di prova complessiva con il sistema completo
 - [ ] 7.2 Almeno 100 operazioni per valutare la parte a breve
 - [ ] 7.3 Confronto mensile tra risultati reali della prova e backtest
@@ -132,7 +157,7 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 ## Fase 8: Denaro vero, importi piccoli
 
-- [ ] 8.1 Scelta del broker e verifica di costi e regime fiscale
+- [ ] 8.1 Scelta del broker e verifica di costi e regime fiscale (scelto Trade Republic il 28/11/2026, costi già nei backtest; da verificare all'apertura del conto)
 - [ ] 8.2 Verifica fiscale con un commercialista
 - [ ] 8.3 Capitale iniziale che puoi permetterti di perdere
 - [ ] 8.4 Ordini inseriti da te, mai automatici
@@ -144,7 +169,7 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 - [x] 9.1 Monitoraggio: avviso se dati o modelli smettono di funzionare (health.py: dati fermi, parti del report in errore, modelli sfidanti che battono quelli in uso; email da GitHub ogni mattina e Telegram ogni ora). Al primo giro ha trovato la chiave API di Claude non più valida dal 4/12
 - [ ] 9.2 Verifica automatica del degrado delle strategie
-- [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 37 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
+- [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 51 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute, rating della valutazione del giorno), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
 - [ ] 9.4 Manuale d'uso
 - [x] 9.5 Report comodo dal telefono: riquadro «In breve», barra delle sezioni, sezioni richiudibili, tabelle con la prima colonna fissa, icona sulla schermata Home, password ricordata se lo scegli (verificato a 390 px, tema chiaro e scuro)
 
