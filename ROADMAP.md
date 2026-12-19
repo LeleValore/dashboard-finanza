@@ -12,13 +12,13 @@ funziona ed è stato verificato. Una fase si chiude solo se supera il suo contro
 
 ## A che punto siamo (19/12/2026)
 
-**52 punti su 67.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 9 su 10, fase 7 (prova con
+**53 punti su 68.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 10 su 11, fase 7 (prova con
 denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 7.
 
 | Fase | Stato |
 |---|---|
 | 0 Dati · 1 Regole · 2 Rischio · 3 Modelli · 4 Strategie · 6 Second brain | ✅ chiuse |
-| 5 Il tutor e l'assistente | 9/10: manca solo collegare il bot al gruppo Telegram (5.5) |
+| 5 Il tutor e l'assistente | 10/11: manca solo collegare il bot al gruppo Telegram (5.5) |
 | 7 Prova con denaro fittizio | in corso: giorno 20 di 91; dal 19/12 si misurano le segnalazioni del bot |
 | 8 Denaro vero | si apre solo se la fase 7 è superata |
 | 9 Prodotto finito | 3/7: in verifica 9.6 affidabilità operativa; da fare 9.7 dati da due fonti, 9.2 schede delle regole, 9.4 manuale |
@@ -127,7 +127,7 @@ Il codice degli esperimenti 3.1-3.6 (signals_dataset.py, signal_models.py, times
 - [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 9 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
 - [x] 5.9 Idee da guardare (ideas.py): solo dalle regole verificate, cioè le 5 aziende del piano riviste una volta al mese tenendo quelle ancora tra le prime 10, e BTC rispetto alla media a 200 giorni controllato ogni settimana; con perché, piano (prezzo, stop, obiettivo) e importo per 2.000 € e 20.000 €; ogni idea registrata e misurata dopo 1 e 3 mesi contro il suo confronto. Rifatta sullo storico: avrebbe segnalato esattamente la revisione del 2/12 del portafoglio virtuale. Protetta dai guasti dei dati: il 18/12 Yahoo non ha dato i bilanci e la classifica vuota avrebbe fatto vendere tutto; ora si usano gli ultimi bilanci validi
 - [x] 5.10 Pagina «Dove investire» nel report: scrivi una cifra e la divide secondo il piano 70/20/10 e il regime; con cifre piccole meno strumenti (ogni ordine almeno 100 volte la commissione), con cifre grandi anche le singole aziende; idee recenti e risultati delle segnalazioni (verificata a 390 px: 300, 1.000 e 30.000 €)
-- [ ] 5.11 Aziende di qualità (quality.py): circa 600 aziende di tutti i settori (S&P 500, Euro Stoxx 50, FTSE MIB, elenco in universe.csv); qualità alta = utile positivo negli ultimi 4+ trimestri di fila, in crescita sull'anno e sopra le stime degli analisti per 4 trimestri di fila; valutazione bassa, media o costosa dal P/E confrontato con il settore; sezione nel report con filtro per settore, link ai grafici di TradingView, messaggio mensile con le migliori a valutazione bassa e media, misurate come le altre idee. Non verificabile sul passato con dati gratuiti. Da spuntare dopo il primo giro completo su GitHub
+- [x] 5.11 Aziende di qualità (quality.py): circa 600 aziende di tutti i settori (S&P 500, Euro Stoxx 50, FTSE MIB, elenco in universe.csv); qualità alta = utile positivo negli ultimi 4+ trimestri di fila, in crescita sull'anno e sopra le stime degli analisti per 4 trimestri di fila; valutazione bassa, media o costosa dal P/E confrontato con il settore; sezione nel report con filtro per settore, link ai grafici di TradingView, messaggio mensile con le migliori a valutazione bassa e media, misurate come le altre idee. Al massimo un'azienda per settore nelle idee del mese. Primo giro su GitHub il 19/12/2026: 587 aziende, qualità alta 212, buona 133; idee di dicembre Phillips 66, Gen Digital, Target, Leonardo, MetLife. Non verificabile sul passato con dati gratuiti: si misura sul campo
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 
