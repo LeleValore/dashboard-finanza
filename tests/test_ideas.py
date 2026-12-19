@@ -103,7 +103,7 @@ def test_messaggio_con_valuta():
 
 
 def test_idee_di_qualita_una_volta_al_mese(monkeypatch):
-    rows = [{"ticker": t, "name": t, "sector": "Energia", "valuation": v, "pe": 10.0, "beats": 4, "streak": 5,
+    rows = [{"ticker": t, "name": t, "sector": f"Settore {t}", "valuation": v, "pe": 10.0, "beats": 4, "streak": 5,
              "yoy_growth": 0.3, "momentum_6m": 0.1, "quality": True, "quality_level": lvl, "above_trend": True}
             for t, v, lvl in [("A", "bassa", "alta"), ("B", "bassa", "buona"), ("C", "media", "alta"),
                               ("D", "costosa", "alta"), ("E.MI", "bassa", "alta")]]
@@ -115,3 +115,12 @@ def test_idee_di_qualita_una_volta_al_mese(monkeypatch):
     text = ideas.quality_text(found)
     assert "TradingView" not in text or "tradingview.com" in text
     assert text.count("<b>") == 4 and "da studiare" in text
+
+
+def test_idee_di_qualita_un_settore_alla_volta():
+    rows = [{"ticker": t, "name": t, "sector": sec, "valuation": "bassa", "pe": 8.0, "beats": 4, "streak": 5,
+             "yoy_growth": 0.5, "momentum_6m": m, "quality": True, "quality_level": "alta", "above_trend": True}
+            for t, sec, m in [("PSX", "Energia", 0.5), ("VLO", "Energia", 0.4), ("MPC", "Energia", 0.3),
+                              ("GEN", "Tecnologia", 0.2), ("TGT", "Consumi di base", 0.1)]]
+    found = ideas.quality_ideas(rows, {}, "2026-12")
+    assert [i["ticker"] for i in found] == ["PSX", "GEN", "TGT"]

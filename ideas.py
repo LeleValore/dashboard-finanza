@@ -273,12 +273,19 @@ def quality_benchmark(ticker: str) -> str:
 
 
 def quality_ideas(rows: list[dict], state: dict, month: str) -> list[dict]:
-    """Una volta al mese: le aziende di qualità alta più forti a valutazione bassa e media."""
+    """Una volta al mese: le aziende di qualità alta più forti a valutazione bassa e media,
+    al massimo una per settore."""
     if state.get("quality_month") == month or not rows:
         return []
-    found = []
+    found, sectors = [], set()
     for group, count in QUALITY_PICKS.items():
-        for row in [r for r in quality.candidates(rows, group) if r["quality_level"] == "alta"][:count]:
+        picked = 0
+        for row in [r for r in quality.candidates(rows, group) if r["quality_level"] == "alta"]:
+            # al massimo un'azienda per settore: tre raffinerie sono una sola scommessa sul petrolio
+            if picked >= count or row["sector"] in sectors:
+                continue
+            sectors.add(row["sector"])
+            picked += 1
             found.append({"kind": "qualità", "action": "da guardare", "ticker": row["ticker"], "name": row["name"],
                           "sector": row["sector"], "valuation": group, "pe": row["pe"], "beats": row["beats"],
                           "streak": row["streak"], "yoy_growth": row["yoy_growth"], "momentum": row["momentum_6m"],
