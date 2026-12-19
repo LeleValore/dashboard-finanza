@@ -91,3 +91,12 @@ def test_scorecard(tmp_path, monkeypatch):
     month = card["horizons"]["1 mese"]
     assert month["count"] == 1 and month["avg_return"] == pytest.approx(0.21) and month["avg_excess"] == pytest.approx(0.21)
     assert "3 mesi" not in card["horizons"]
+
+
+def test_messaggio_con_valuta():
+    idea = {"kind": "azione", "action": "da guardare", "ticker": "PANW", "name": "Palo Alto", "rank": 3, "score": 68.0,
+            "momentum": 0.68, "theme": "Cybersicurezza", "currency": "USD",
+            "plan": {"price": 487.45, "stop": 455.26, "target": 551.82, "distance": 0.066,
+                     "sizes": {2000: 200.0, 20000: 2000.0}}}
+    text = ideas.idea_text(idea, "risk-on")
+    assert "prezzo 487.45 USD" in text and "obiettivo 551.82 USD" in text and "in euro" in text

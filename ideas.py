@@ -227,7 +227,7 @@ def stock_ideas(today_rows: list[dict], state: dict, month: str) -> list[dict]:
         ideas.append({"kind": "azione", "action": "da guardare", "ticker": ticker, "name": row["name"],
                       "rank": ranked.index(ticker) + 1, "score": float(row["score"]),
                       "momentum": float(row["momentum_6m"]), "theme": row.get("theme", ""),
-                      "benchmark": STOCK_BENCHMARK})
+                      "currency": row.get("currency") or "", "benchmark": STOCK_BENCHMARK})
     for ticker in previous:
         if ticker in selected:
             continue
@@ -249,7 +249,7 @@ def btc_idea(state: dict, week: str) -> list[dict]:
     if above is None or previous is None or above == previous:
         return []
     return [{"kind": "btc", "action": "da guardare" if above else "uscita", "ticker": BTC, "name": "Bitcoin",
-             "benchmark": BTC}]
+             "currency": "USD", "benchmark": BTC}]
 
 
 def daily_ideas(today: datetime.date | None = None, record: bool = True) -> list[dict]:
@@ -400,8 +400,12 @@ def idea_text(idea: dict, regime_name: str | None) -> str:
     lines = [f"👀 <b>Da guardare</b>: {name}", f"Perché: {why}"]
     plan = idea.get("plan")
     if plan:
-        lines.append(f"Piano: prezzo {plan['price']:.2f}, stop {plan['stop']:.2f} ({-plan['distance']:.0%}), "
-                     f"obiettivo {plan['target']:.2f}.")
+        currency = html.escape(idea.get("currency") or "")
+        lines.append(f"Piano: prezzo {plan['price']:.2f} {currency}, stop {plan['stop']:.2f} ({-plan['distance']:.0%}), "
+                     f"obiettivo {plan['target']:.2f} {currency}.".replace("  ", " ").replace(" ,", ","))
+        if currency and currency != "EUR":
+            lines.append(f"Prezzi in {currency}, sulla borsa principale del titolo: sul tuo broker potresti vederli in euro, "
+                         "ma le percentuali sono le stesse.")
         sizes = ", ".join(f"con {_eur(c)} investiti in tutto al massimo {_eur(a)}" for c, a in plan["sizes"].items())
         lines.append(f"Quanto: {sizes} (a stop perderesti l'1% del totale).")
         if min(plan["sizes"].values()) < MIN_ORDER:
