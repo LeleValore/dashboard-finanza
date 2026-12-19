@@ -1,9 +1,14 @@
-yfinance
-pandas  # storico prezzi, backtest, selezione aziende
-feedparser
-requests
-beautifulsoup4
-anthropic  # Claude: sentiment, riassunti e view dei PDF delle banche, valutazione del giorno, chat del tutor
-cryptography  # cifratura del report quando è impostata SITE_PASSWORD
-pypdf  # estrazione testo dai PDF dei bank report per la knowledge base
-flask  # app del tutor (app/server.py)
+# Versioni bloccate (19/12/2026): sono quelle con cui il report gira ogni giorno su GitHub.
+# Si aggiornano a mano, una alla volta, e solo dopo che i test passano: una libreria che
+# cambia da sola può rompere il sistema senza avviso (successo con anthropic 2.x a dicembre).
+# Le dipendenze indirette sono bloccate in constraints.txt.
+yfinance==1.9.0
+pandas==3.1.2  # storico prezzi, backtest, selezione aziende
+numpy==2.4.6
+feedparser==6.0.14
+requests==2.34.2
+beautifulsoup4==4.15.0
+anthropic==2.23.0  # Claude: sentiment, riassunti e view dei PDF delle banche, chat del tutor
+cryptography==51.0.1  # cifratura del report quando è impostata SITE_PASSWORD
+pypdf==7.4.2  # estrazione testo dai PDF dei bank report per la knowledge base
+flask==3.1.3  # app del tutor (app/server.py)

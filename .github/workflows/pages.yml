@@ -1,9 +1,13 @@
 name: Aggiorna DisciplinedCapital
 
 on:
+  # GitHub fa partire le esecuzioni programmate anche con ore di ritardo, e a volte le
+  # salta. Per avere il report presto ogni mattina si prova cinque volte (5:17, 6:17,
+  # 7:17, 9:17 e 12:17 in Italia d'inverno): lavora solo la prima, le altre vedono che il
+  # report di oggi c'è già e si fermano in pochi secondi.
   schedule:
-    - cron: "0 6 * * *"   # ogni giorno alle 06:00 UTC (~8:00 in Italia)
-  workflow_dispatch: {}    # permette anche l'avvio manuale dalla scheda Actions
+    - cron: "17 4,5,6,8,11 * * *"
+  workflow_dispatch: {}    # l'avvio manuale rifà sempre il report
 
 permissions:
   contents: read
@@ -17,6 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,14 +33,27 @@ jobs:
           ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
           path: data
 
+      - name: Il report di oggi c'è già?
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "data/days/$(date -u +%F).json" ]; then
+            echo "Report di oggi già fatto: mi fermo."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
         with:
           python-version: "3.11"
 
       - name: Installa dipendenze
-        run: pip install -r requirements.txt
+        if: steps.check.outputs.skip != 'true'
+        run: pip install -r requirements.txt -c constraints.txt
 
       - name: Genera report
+        if: steps.check.outputs.skip != 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
@@ -42,6 +61,7 @@ jobs:
         run: python3 generate_report.py --no-browser
 
       - name: Avvisi del mattino su Telegram
+        if: steps.check.outputs.skip != 'true'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -50,7 +70,7 @@ jobs:
         run: python3 alerts.py --giornaliero
 
       - name: Salva lo storico nel repository privato
-        if: always()
+        if: always() && steps.check.outputs.skip != 'true'
         working-directory: data
         run: |
           git config user.name "github-actions[bot]"
@@ -60,17 +80,20 @@ jobs:
           git pull --rebase -q && git push
 
       - name: Prepara pagina per GitHub Pages
+        if: steps.check.outputs.skip != 'true'
         run: |
           mkdir -p _site
           cp output/report.html _site/index.html
           cp site/manifest.webmanifest app/static/icon-180.png app/static/icon-192.png app/static/icon-512.png _site/
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.check.outputs.skip != 'true'
         with:
           path: _site
 
   deploy:
     needs: build
+    if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -83,6 +106,7 @@ jobs:
   # pubblicazione del report ma fa diventare rossa l'esecuzione e GitHub manda un'email.
   health:
     needs: build
+    if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,5 +126,5 @@ jobs:
         env:
           DATA_DIR: data
         run: |
-          pip install -q numpy
+          pip install -q numpy==2.4.6
           python3 health.py --rigido

@@ -18,7 +18,7 @@ VENV_DIR="$HOME/.venvs/dashboard-finanza"
 if [ ! -x "$VENV_DIR/bin/python" ]; then
   echo "Primo avvio: creo l'ambiente Python in $VENV_DIR ..."
   python3 -m venv "$VENV_DIR"
-  "$VENV_DIR/bin/pip" install -q -r requirements.txt
+  "$VENV_DIR/bin/pip" install -q -r requirements.txt -c constraints.txt
 fi
 
 "$VENV_DIR/bin/python" risk_rules.py "$@"

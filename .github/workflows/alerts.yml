@@ -31,7 +31,7 @@ jobs:
           python-version: "3.11"
 
       - name: Installa dipendenze
-        run: pip install pandas yfinance requests beautifulsoup4 pypdf
+        run: pip install -r requirements.txt -c constraints.txt
 
       - name: Controlla le operazioni aperte
         env:

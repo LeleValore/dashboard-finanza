@@ -131,8 +131,10 @@ def _paper_trades_today() -> list[tuple[str, str]]:
         if rows:
             lines = [f"{'Acquisto' if r['side'] == 'buy' else 'Vendita'} {_e(r['ticker'])} {float(r['amount_eur']):.2f} €"
                      for r in rows]
+            confirm = ("\nConfermali nella pagina Oggi dell'app entro 3 giorni: avresti inserito questi "
+                       "ordini con i soldi veri? Conta per la prova." if variant == "principale" else "")
             found.append((f"paper:{variant}:{today}",
-                          f"🧪 Portafoglio virtuale {_e(variant)}, {_e(rows[0]['reason'])}:\n" + "\n".join(lines)))
+                          f"🧪 Portafoglio virtuale {_e(variant)}, {_e(rows[0]['reason'])}:\n" + "\n".join(lines) + confirm))
     return found
 
 

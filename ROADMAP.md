@@ -8,26 +8,26 @@ compito è darti un vantaggio misurabile e impedirti gli errori che costano di p
 **Come si usa:** lavoriamo un punto alla volta, in ordine. Un punto si spunta solo quando
 funziona ed è stato verificato. Una fase si chiude solo se supera il suo controllo.
 
-## A che punto siamo (07/12/2026)
+## A che punto siamo (19/12/2026)
 
-**50 punti su 63.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 8, fase 7 (prova con
-denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 5.
+**50 punti su 65.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 8, fase 7 (prova con
+denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 7.
 
 | Fase | Stato |
 |---|---|
 | 0 Dati · 1 Regole · 2 Rischio · 3 Modelli · 4 Strategie · 6 Second brain | ✅ chiuse |
 | 5 Il tutor | 7/8: manca solo Telegram (5.5) |
-| 7 Prova con denaro fittizio | in corso: giorno 9 di 91, 0 operazioni a breve su 100 |
+| 7 Prova con denaro fittizio | in corso: giorno 20 di 91; dal 19/12 conta la conferma degli ordini del piano |
 | 8 Denaro vero | si apre solo se la fase 7 è superata |
-| 9 Prodotto finito | 3/5: mancano 9.2 degrado delle strategie e 9.4 manuale |
+| 9 Prodotto finito | 3/7: in verifica 9.6 affidabilità operativa; da fare 9.7 dati da due fonti, 9.2 schede delle regole, 9.4 manuale |
 
 **Da fare da parte tua:**
 1. Nuova chiave API di Claude: quella attuale non funziona dal 4/12, sono fermi sentiment,
    riassunti delle banche e chat (`gh secret set ANTHROPIC_API_KEY`, poi `.env`).
 2. Bot Telegram: GUIDA_TELEGRAM.md, poi `./telegram.sh collega`.
-3. Operazioni nel diario dell'app: ne servono circa 8 a settimana per arrivare a 100 entro fine prova.
+3. Confermare nell'app, entro 3 giorni, ogni gruppo di ordini del piano (pagina Oggi): «l'avrei fatto» o «non l'avrei fatto».
 
-**Prossimo lavoro del tutor:** 9.2 controllo automatico del degrado delle strategie, poi 9.4 manuale d'uso.
+**Prossimo lavoro del tutor:** dati da due fonti (9.7), schede delle regole con criterio di spegnimento (9.2), poi 9.4 manuale d'uso.
 
 ## Regole del prodotto
 
@@ -144,10 +144,12 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 **In corso dal 29/11/2026.** Il tutor misura ogni giorno i cinque punti (trial.py, pagina Prova dell'app, riepilogo su Telegram il primo di ogni mese). I punti si spuntano solo a fine prova, con il verdetto.
 
-Al 07/12/2026: giorno 9 di 91; portafoglio principale +2,6% contro +2,1% del confronto, variante Nasdaq +1,5%; novembre +1,1%, dentro la fascia normale del backtest; calo massimo −0,7%; operazioni a breve chiuse nel diario 0 su 100. A metà gennaio si decide se la soglia di 100 è raggiungibile.
+Al 19/12/2026: giorno 20 di 91; portafoglio principale +3,4% contro +0,6% del confronto, variante Nasdaq +1,5%; novembre +1,1%, dentro la fascia normale del backtest; calo massimo −1,6%.
+
+Cambio del 19/12/2026: il 7.2 non chiede più 100 operazioni a breve. La fase 4 ha mostrato che le operazioni settimanali perdono per le commissioni e che la parte a breve è solo BTC sopra la media a 200 giorni: chiederne 100 spingeva a fare proprio ciò che i dati sconsigliano. E 3 mesi di rendimento non bastano a distinguere bravura e fortuna. La prova misura quindi ciò che rende affidabile il passaggio ai soldi veri: se esegui il piano, e con quale disciplina.
 
 - [ ] 7.1 Almeno 3 mesi di prova complessiva con il sistema completo
-- [ ] 7.2 Almeno 100 operazioni per valutare la parte a breve
+- [ ] 7.2 Fedeltà al piano e disciplina: almeno il 90% dei gruppi di ordini del piano confermati nell'app entro 3 giorni (contano dal 19/12/2026, ne servono almeno 2) e al massimo il 10% di operazioni del diario con stop non rispettato o semaforo rosso; le operazioni del diario sono facoltative
 - [ ] 7.3 Confronto mensile tra risultati reali della prova e backtest
 - [ ] 7.4 Il calo massimo resta dentro il limite
 - [ ] 7.5 Il rendimento netto batte il confronto scelto per ogni orizzonte
@@ -167,10 +169,12 @@ Al 07/12/2026: giorno 9 di 91; portafoglio principale +2,6% contro +2,1% del con
 ## Fase 9: Prodotto finito
 
 - [x] 9.1 Monitoraggio: avviso se dati o modelli smettono di funzionare (health.py: dati fermi, parti del report in errore, modelli sfidanti che battono quelli in uso; email da GitHub ogni mattina e Telegram ogni ora). Al primo giro ha trovato la chiave API di Claude non più valida dal 4/12
-- [ ] 9.2 Verifica automatica del degrado delle strategie
+- [ ] 9.2 Verifica automatica del degrado delle strategie: una scheda per ogni regola in uso (cosa fa, prove, rendimento e perdita tipici) con un criterio di spegnimento deciso prima, controllato ogni mese
 - [x] 9.3 Test automatici sulle parti che gestiscono rischio e denaro: 37 test (tasse e zainetto, semaforo, limiti di perdita, costi del backtest, diario, portafoglio virtuale, HMM senza sguardo al futuro, controllo di salute), rifatti a ogni modifica su GitHub; verificato che falliscono se si rompe il calcolo dei costi o dello zainetto
 - [ ] 9.4 Manuale d'uso
 - [x] 9.5 Report comodo dal telefono: riquadro «In breve», barra delle sezioni, sezioni richiudibili, tabelle con la prima colonna fissa, icona sulla schermata Home, password ricordata se lo scegli (verificato a 390 px, tema chiaro e scuro)
+- [ ] 9.6 Affidabilità operativa: il report prova a partire cinque volte ogni mattina e lavora solo la prima (GitHub ritarda o salta le esecuzioni programmate: il 14/12 non è partito); avviso se alle 10 manca il report di oggi; versioni delle librerie bloccate (requirements.txt e constraints.txt), aggiornate a mano dopo i test. Da spuntare dopo una settimana di report puntuali
+- [ ] 9.7 Dati da due fonti: prezzi confrontati con una seconda fonte gratuita, dato segnalato e non usato se le fonti divergono
 
 **Prodotto finito quando:** ogni giorno ricevi dati aggiornati e segnali spiegati, il tutor
 controlla le tue idee, ricorda ogni operazione e impara dai risultati, il rischio è sotto controllo e i risultati sono

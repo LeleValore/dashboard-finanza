@@ -19,6 +19,6 @@ if [ ! -x "$VENV_DIR/bin/python" ]; then
   echo "Primo avvio: creo l'ambiente Python in $VENV_DIR ..."
   python3 -m venv "$VENV_DIR"
 fi
-"$VENV_DIR/bin/python" -c "import flask" 2>/dev/null || "$VENV_DIR/bin/pip" install -q -r requirements.txt
+"$VENV_DIR/bin/python" -c "import flask" 2>/dev/null || "$VENV_DIR/bin/pip" install -q -r requirements.txt -c constraints.txt
 
 "$VENV_DIR/bin/python" app/server.py "$@"

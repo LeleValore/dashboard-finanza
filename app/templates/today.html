@@ -5,6 +5,25 @@
 
 {% for breach in breaches %}<p class="alert negative">🔴 {{ breach }}</p>{% endfor %}
 
+{% for batch in plan_orders %}
+<section class="card">
+  <h2>Ordini del piano da confermare</h2>
+  <p class="muted">Il {{ batch.date }} il portafoglio virtuale ha eseguito questi ordini ({{ batch.reason }}). Con i soldi veri li avresti inseriti su Trade Republic?
+  {% if batch.days_left > 0 %}Hai ancora {{ batch.days_left }} {{ "giorno" if batch.days_left == 1 else "giorni" }}: conta per la prova (7.2).{% else %}Il tempo è scaduto, ma rispondi lo stesso: serve a capire cosa succede.{% endif %}</p>
+  <ul class="plain">
+  {% for o in batch.orders %}<li>{{ "Acquisto" if o.side == "buy" else "Vendita" }} {{ o.ticker }} · {{ "%.2f"|format(o.amount) }} €</li>{% endfor %}
+  </ul>
+  <form method="post" action="/piano/{{ batch.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="note" placeholder="Nota facoltativa: perché sì o perché no">
+    <div class="buttons">
+      <button class="primary" name="answer" value="fatto">L'avrei fatto</button>
+      <button class="secondary" name="answer" value="non fatto">Non l'avrei fatto</button>
+    </div>
+  </form>
+</section>
+{% endfor %}
+
 {% if regime %}
 {% set icon = {"risk-on": "🟢", "neutrale": "🟡", "risk-off": "🔴"}[regime.regime] %}
 <section class="card">

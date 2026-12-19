@@ -22,6 +22,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -32,10 +33,28 @@ MAX_MARKET_DAYS = 2
 MAX_CALENDAR_DAYS = 1
 MAX_CRYPTO_DAYS = 2
 MAX_MODEL_LAB_DAYS = 40
+# il report di oggi deve esserci entro quest'ora italiana
+REPORT_DEADLINE_HOUR = 10
 
 
 def _today() -> datetime.date:
     return datetime.date.today()
+
+
+def _rome_now() -> datetime.datetime:
+    return datetime.datetime.now(ZoneInfo("Europe/Rome"))
+
+
+def report_today_check() -> dict:
+    """Dalle 10 il report di oggi deve esserci: GitHub a volte ritarda o salta le esecuzioni."""
+    now = _rome_now()
+    report = _last_dated_file(DATA_DIR / "days", "*.json")
+    if now.hour < REPORT_DEADLINE_HOUR:
+        return {"name": "Report di oggi", "ok": True, "critical": True,
+                "detail": f"atteso entro le {REPORT_DEADLINE_HOUR}:00"}
+    ok = report is not None and report >= now.date()
+    return {"name": "Report di oggi", "ok": ok, "critical": True,
+            "detail": "arrivato" if ok else f"non ancora arrivato alle {now:%H:%M}: lancialo a mano da GitHub Actions"}
 
 
 def _market_age(date: datetime.date) -> int:
@@ -80,6 +99,7 @@ def freshness_checks() -> list[dict]:
     days = lambda d: (_today() - d).days if d else None  # noqa: E731
     market = lambda d: _market_age(d) if d else None  # noqa: E731
     return [
+        report_today_check(),
         _check("Report del mattino", report, days(report), MAX_CALENDAR_DAYS, "giorni", True),
         _check("Prezzi di borsa (S&P 500)", spy, market(spy), MAX_MARKET_DAYS, "giorni di borsa", True),
         _check("Prezzi crypto (BTC)", btc, days(btc), MAX_CRYPTO_DAYS, "giorni", True),

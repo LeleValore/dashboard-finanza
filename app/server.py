@@ -187,8 +187,23 @@ def today():
         macro=events.upcoming_macro(),
         earnings=events.upcoming_earnings(tickers=_held_tickers() | {t["ticker"] for t in open_trades}),
         open_trades=open_trades,
+        plan_orders=trial.pending_batches(),
+        confirm_days=trial.CONFIRM_DAYS,
         report_url=REPORT_URL,
     )
+
+
+@app.route("/piano/<batch_id>", methods=["POST"])
+def confirm_plan(batch_id: str):
+    """Conferma degli ordini del piano (punto 7.2 della prova)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", batch_id):
+        abort(404)
+    answer = request.form.get("answer", "")
+    if answer not in (trial.DONE, trial.SKIPPED):
+        abort(400)
+    trial.confirm(batch_id, answer, request.form.get("note", ""))
+    flash(journal.sync())
+    return redirect(url_for("today"))
 
 
 # ----------------------------------------------------------------------
