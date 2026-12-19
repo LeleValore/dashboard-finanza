@@ -3,7 +3,7 @@
 Forex: studio di regole semplici sulle valute principali, in acquisto e in vendita.
 
 Un privato europeo opera sulle valute quasi solo con i CFD, a leva, presso broker
-specializzati: Trade Republic non li offre. Secondo l'ESMA il 74-89% dei conti retail
+specializzati, che molti broker per piccoli risparmiatori non offrono. Secondo l'ESMA il 74-89% dei conti retail
 in CFD perde denaro, per questo qui si misura prima di tutto se esiste un vantaggio.
 
 Costi come per un CFD:

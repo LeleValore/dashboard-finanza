@@ -94,7 +94,7 @@ Per questo il regime serve a **ridurre gli importi**, non a vendere tutto. Il po
     {
         "id": "costi", "title": "Commissioni: il costo nascosto", "minutes": 3,
         "triggers": ["commissioni"],
-        "body": """Con un capitale piccolo, le commissioni pesano più di quanto sembri. Con Trade Republic ogni ordine costa 1 €.
+        "body": """Con un capitale piccolo, le commissioni pesano più di quanto sembri. Con un broker economico un ordine costa da 1 a qualche euro.
 
 Su un acquisto da 40 € paghi 1 € per comprare e 1 € per vendere: il **5%** se ne va prima ancora di iniziare. Su 400 € è lo 0,5%.
 

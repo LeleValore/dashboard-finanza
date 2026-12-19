@@ -1,31 +1,34 @@
 # Tutor Trader: roadmap del prodotto
 
-Un tutor personale che analizza i mercati, propone operazioni con un piano preciso,
-controlla le tue idee prima che tu le esegua e ti fa migliorare analizzando i risultati.
-Le decisioni e gli ordini restano sempre tuoi. Il tutor non garantisce guadagni: il suo
-compito è darti un vantaggio misurabile e impedirti gli errori che costano di più.
+Un assistente all'investimento: ogni giorno analizza i mercati e, nel gruppo Telegram,
+segnala le idee da guardare con il perché, un piano e quanto metterci, per cifre piccole
+e grandi. La pagina «Dove investire» del report divide qualsiasi cifra secondo il piano.
+Non gestisce soldi e non inserisce ordini: le decisioni restano sempre tue, con il broker
+che preferisci. Non garantisce guadagni: segnala solo ciò che ha superato le verifiche e
+misura apertamente com'è andata ogni segnalazione.
 
 **Come si usa:** lavoriamo un punto alla volta, in ordine. Un punto si spunta solo quando
 funziona ed è stato verificato. Una fase si chiude solo se supera il suo controllo.
 
 ## A che punto siamo (19/12/2026)
 
-**50 punti su 65.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 7 su 8, fase 7 (prova con
+**52 punti su 67.** Chiuse le fasi 0, 1, 2, 3, 4 e 6. Fase 5 a 9 su 10, fase 7 (prova con
 denaro fittizio) in corso fino al 28/02/2027, fase 9 a 3 su 7.
 
 | Fase | Stato |
 |---|---|
 | 0 Dati · 1 Regole · 2 Rischio · 3 Modelli · 4 Strategie · 6 Second brain | ✅ chiuse |
-| 5 Il tutor | 7/8: manca solo Telegram (5.5) |
-| 7 Prova con denaro fittizio | in corso: giorno 20 di 91; dal 19/12 conta la conferma degli ordini del piano |
+| 5 Il tutor e l'assistente | 9/10: manca solo collegare il bot al gruppo Telegram (5.5) |
+| 7 Prova con denaro fittizio | in corso: giorno 20 di 91; dal 19/12 si misurano le segnalazioni del bot |
 | 8 Denaro vero | si apre solo se la fase 7 è superata |
 | 9 Prodotto finito | 3/7: in verifica 9.6 affidabilità operativa; da fare 9.7 dati da due fonti, 9.2 schede delle regole, 9.4 manuale |
 
 **Da fare da parte tua:**
 1. Nuova chiave API di Claude: quella attuale non funziona dal 4/12, sono fermi sentiment,
    riassunti delle banche e chat (`gh secret set ANTHROPIC_API_KEY`, poi `.env`).
-2. Bot Telegram: GUIDA_TELEGRAM.md, poi `./telegram.sh collega`.
-3. Confermare nell'app, entro 3 giorni, ogni gruppo di ordini del piano (pagina Oggi): «l'avrei fatto» o «non l'avrei fatto».
+2. Bot nel gruppo Telegram: GUIDA_TELEGRAM.md, poi `./telegram.sh collega`.
+
+Nient'altro: l'app e il diario restano disponibili ma non sono necessari.
 
 **Prossimo lavoro del tutor:** dati da due fonti (9.7), schede delle regole con criterio di spegnimento (9.2), poi 9.4 manuale d'uso.
 
@@ -68,7 +71,7 @@ a essere spenta se non dimostra un vantaggio.
 - [x] 1.1 Profilo di rischio in un unico file di configurazione
 - [x] 1.2 Calcolo automatico della dimensione di ogni operazione
 - [x] 1.3 Avvisi al raggiungimento della perdita giornaliera, settimanale e mensile massima
-- [x] 1.4 Tasse italiane e commissioni nel backtest e nel portafoglio virtuale (Trade Republic: 1 € a ordine, piano di accumulo sugli ETF gratuito, BTC 1 € più spread)
+- [x] 1.4 Tasse italiane e commissioni nel backtest e nel portafoglio virtuale (fino al 19/12/2026 con i costi di Trade Republic; da allora costi prudenti di un broker qualsiasi: 2 € a ordine, piano di accumulo 1 €, crypto 1%)
 - [x] 1.5 Ripristino del calendario economico con una fonte accessibile (Forex Factory, riserva Myfxbook)
 - [x] 1.6 Stato del sistema nel report: ogni fonte con il suo esito
 - [x] 1.7 Semaforo da terminale per valutare un'operazione
@@ -104,10 +107,10 @@ Il codice degli esperimenti 3.1-3.6 (signals_dataset.py, signal_models.py, times
 
 ## Fase 4: Strategie per orizzonte ✅
 
-- [x] 4.1 Breve: resta BTC sopra la media a 200 giorni (38% netto contro 55% di BTC sempre investito, ma calo massimo −72% contro −83%); escluse la rotazione settimanale tra crypto (2,5% netto con i costi di Trade Republic) e le operazioni settimanali su azioni (le commissioni le rendono in perdita)
+- [x] 4.1 Breve: resta BTC sopra la media a 200 giorni (38% netto contro 55% di BTC sempre investito, ma calo massimo −72% contro −83%); escluse la rotazione settimanale tra crypto (2,5% netto con costi da 1 € a ordine) e le operazioni settimanali su azioni (le commissioni le rendono in perdita)
 - [x] 4.2 Medio: rotazione mensile tra le 5 aziende più forti a 6 mesi, che si tengono finché restano tra le prime 10; con broker da 1 € rende quanto il Nasdaq 100, con broker da 0 € di più (numeri ottimistici: aziende scelte col senno di poi)
 - [x] 4.3 Lungo: nucleo con regime e piano di accumulo; con commissione fissa conviene comprare un solo ETF al mese, il più sottopesato
-- [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 12,1% netto con Trade Republic, calo massimo −20%; la variante con il Nasdaq 100 al posto della rotazione fa 12,5% e gira in parallelo nel portafoglio virtuale
+- [x] 4.4 Allocazione tra i tre orizzonti: confermato 70/20/10, dal 2015 12,1% netto con costi da 1 € a ordine, calo massimo −20%; la variante con il Nasdaq 100 al posto della rotazione fa 12,5% e gira in parallelo nel portafoglio virtuale
 - [x] 4.5 Forex: trend e momentum su 9 coppie, in acquisto e in vendita, con costi da CFD: nessun guadagno dal 2005 (paniere −2,4% l'anno netto, circa zero anche senza finanziamento); escluso come strategia, le valute restano nel report come informazione
 
 **Controllo:** ogni strategia ha un'aspettativa positiva dopo costi e tasse, altrimenti viene esclusa.
@@ -118,10 +121,12 @@ Il codice degli esperimenti 3.1-3.6 (signals_dataset.py, signal_models.py, times
 - [x] 5.2 Scheda operazione: motivo, ingresso, stop, obiettivo, dimensione, invalidazione, con stop e obiettivo proposti dal movimento atteso
 - [x] 5.3 Controllo delle tue idee: semaforo su un'operazione prima che tu la faccia, nell'app
 - [x] 5.4 Diario delle operazioni con motivo, emozioni, fotografia del mercato ed esito, salvato nello storico privato
-- [ ] 5.5 Avvisi su telefono per segnali e stop: pronti (alerts.py, ogni ora e ogni mattina su GitHub); manca il bot, da creare con GUIDA_TELEGRAM.md e `./telegram.sh collega`
+- [ ] 5.5 Assistente nel gruppo Telegram: idee, uscite, piano del mese, regime, eventi, riepiloghi e problemi del sistema (alerts.py su GitHub, ogni ora e ogni mattina); pronto, manca il bot da aggiungere al gruppo con GUIDA_TELEGRAM.md e `./telegram.sh collega`
 - [x] 5.6 Revisione settimanale con errori ricorrenti, risultati per colore del semaforo ed emozione, lezioni
 - [x] 5.7 Percorso didattico legato alle tue operazioni: 13 lezioni, consigliate in base a errori e avvisi del semaforo, con gli esempi dal diario
 - [x] 5.8 Chat con il tutor su mercati, report e tuo storico: Claude Haiku 5.5 con 9 strumenti che leggono i dati del progetto, conversazioni salvate nello storico
+- [x] 5.9 Idee da guardare (ideas.py): solo dalle regole verificate, cioè le 5 aziende del piano riviste una volta al mese tenendo quelle ancora tra le prime 10, e BTC rispetto alla media a 200 giorni controllato ogni settimana; con perché, piano (prezzo, stop, obiettivo) e importo per 2.000 € e 20.000 €; ogni idea registrata e misurata dopo 1 e 3 mesi contro il suo confronto. Rifatta sullo storico: avrebbe segnalato esattamente la revisione del 2/12 del portafoglio virtuale. Protetta dai guasti dei dati: il 18/12 Yahoo non ha dato i bilanci e la classifica vuota avrebbe fatto vendere tutto; ora si usano gli ultimi bilanci validi
+- [x] 5.10 Pagina «Dove investire» nel report: scrivi una cifra e la divide secondo il piano 70/20/10 e il regime; con cifre piccole meno strumenti (ogni ordine almeno 100 volte la commissione), con cifre grandi anche le singole aziende; idee recenti e risultati delle segnalazioni (verificata a 390 px: 300, 1.000 e 30.000 €)
 
 **Controllo:** per una settimana fai tutto il ciclo dal tutor: idea, controllo, diario, revisione.
 
@@ -146,10 +151,10 @@ Il tutor ricorda tutto e migliora con l'esperienza. Ogni lezione si basa sui tuo
 
 Al 19/12/2026: giorno 20 di 91; portafoglio principale +3,4% contro +0,6% del confronto, variante Nasdaq +1,5%; novembre +1,1%, dentro la fascia normale del backtest; calo massimo −1,6%.
 
-Cambio del 19/12/2026: il 7.2 non chiede più 100 operazioni a breve. La fase 4 ha mostrato che le operazioni settimanali perdono per le commissioni e che la parte a breve è solo BTC sopra la media a 200 giorni: chiederne 100 spingeva a fare proprio ciò che i dati sconsigliano. E 3 mesi di rendimento non bastano a distinguere bravura e fortuna. La prova misura quindi ciò che rende affidabile il passaggio ai soldi veri: se esegui il piano, e con quale disciplina.
+Cambio del 19/12/2026: il 7.2 non chiede più 100 operazioni a breve (la fase 4 ha mostrato che le operazioni settimanali perdono per le commissioni) né azioni da parte tua. Si misura invece se le segnalazioni del bot aiutano davvero: è il prodotto che userai.
 
 - [ ] 7.1 Almeno 3 mesi di prova complessiva con il sistema completo
-- [ ] 7.2 Fedeltà al piano e disciplina: almeno il 90% dei gruppi di ordini del piano confermati nell'app entro 3 giorni (contano dal 19/12/2026, ne servono almeno 2) e al massimo il 10% di operazioni del diario con stop non rispettato o semaforo rosso; le operazioni del diario sono facoltative
+- [ ] 7.2 Segnalazioni misurate: almeno 8 idee «da guardare» con il risultato a un mese, in media almeno quanto il loro confronto (Nasdaq 100 per le azioni, liquidità per BTC)
 - [ ] 7.3 Confronto mensile tra risultati reali della prova e backtest
 - [ ] 7.4 Il calo massimo resta dentro il limite
 - [ ] 7.5 Il rendimento netto batte il confronto scelto per ogni orizzonte
@@ -158,7 +163,7 @@ Cambio del 19/12/2026: il 7.2 non chiede più 100 operazioni a breve. La fase 4 
 
 ## Fase 8: Denaro vero, importi piccoli
 
-- [ ] 8.1 Scelta del broker e verifica di costi e regime fiscale (scelto Trade Republic il 28/11/2026, costi già nei backtest; da verificare all'apertura del conto)
+- [ ] 8.1 Scelta del broker, libera: requisiti regime amministrato (le tasse le trattiene il broker) e costi non più alti di quelli del profilo
 - [ ] 8.2 Verifica fiscale con un commercialista
 - [ ] 8.3 Capitale iniziale che puoi permetterti di perdere
 - [ ] 8.4 Ordini inseriti da te, mai automatici

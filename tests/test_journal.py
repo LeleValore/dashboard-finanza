@@ -22,7 +22,8 @@ def test_chiusura_all_obiettivo():
     _open_trade()
     trade = journal.close_trade("prova-1", 110.0, "2026-12-07", "obiettivo", "calmo", "")
     assert trade["r_multiple"] == pytest.approx(2.0)
-    assert trade["result_eur"] == pytest.approx(10.0 - 2.0)  # 10% di 100 € meno 2 € di commissioni
+    # 10% di 100 € meno le commissioni di andata e ritorno del profilo
+    assert trade["result_eur"] == pytest.approx(10.0 - journal.risk_rules.round_trip_cost("NVDA", 100.0))
     assert trade["mistakes"] == []
 
 

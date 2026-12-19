@@ -33,6 +33,7 @@ import requests
 
 import events
 import health
+import ideas
 import journal
 import market_history
 import paper_portfolio
@@ -119,25 +120,6 @@ def trade_alerts() -> list[tuple[str, str]]:
     return found
 
 
-def _paper_trades_today() -> list[tuple[str, str]]:
-    today = datetime.date.today().isoformat()
-    found = []
-    for variant in paper_portfolio.VARIANTS:
-        trades_file = paper_portfolio.folder(variant) / "trades.csv"
-        if not trades_file.exists():
-            continue
-        with trades_file.open(newline="", encoding="utf-8") as handle:
-            rows = [r for r in csv.DictReader(handle) if r["date"] == today]
-        if rows:
-            lines = [f"{'Acquisto' if r['side'] == 'buy' else 'Vendita'} {_e(r['ticker'])} {float(r['amount_eur']):.2f} €"
-                     for r in rows]
-            confirm = ("\nConfermali nella pagina Oggi dell'app entro 3 giorni: avresti inserito questi "
-                       "ordini con i soldi veri? Conta per la prova." if variant == "principale" else "")
-            found.append((f"paper:{variant}:{today}",
-                          f"🧪 Portafoglio virtuale {_e(variant)}, {_e(rows[0]['reason'])}:\n" + "\n".join(lines) + confirm))
-    return found
-
-
 def _regime_change() -> list[tuple[str, str]]:
     history_file = DATA_DIR / "regime" / "history.csv"
     if not history_file.exists():
@@ -189,7 +171,24 @@ def daily_alerts() -> list[tuple[str, str]]:
     start = trial.start_date()
     if datetime.date.today().day == 1 and start < today:
         found.append((f"trial:{today[:7]}", "🧪 <b>Prova con denaro fittizio, riepilogo del mese</b>\n" + _e(trial.summary_text())))
-    return found + _paper_trades_today()
+    return found + idea_alerts()
+
+
+def idea_alerts() -> list[tuple[str, str]]:
+    """Le idee di oggi (registrate dal report del mattino) e, una volta al mese, il piano
+    per dividere una cifra. I testi vengono da ideas.py, che fa già l'escape dei nomi."""
+    found = []
+    regime_name = None
+    history_file = DATA_DIR / "regime" / "history.csv"
+    if history_file.exists():
+        with history_file.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        regime_name = rows[-1]["regime"] if rows else None
+    for idea in ideas.load_day():
+        found.append((f"idea:{idea['id']}", ideas.idea_text(idea, regime_name)))
+    month = datetime.date.today().strftime("%Y-%m")
+    found.append((f"plan:{month}", ideas.monthly_plan_text(regime_name, ideas.current_picks(), ideas.above_trend(ideas.BTC))))
+    return found
 
 
 def digest() -> str:
@@ -231,17 +230,25 @@ def run(found: list[tuple[str, str]], extra: str | None = None) -> int:
 
 
 def find_chat() -> None:
+    """Le chat in cui il bot ha ricevuto qualcosa: la chat privata o il gruppo in cui è
+    stato aggiunto. I gruppi hanno un numero negativo."""
     try:
         updates = _telegram("getUpdates").get("result", [])
     except requests.RequestException as exc:
         # il messaggio d'errore conterrebbe l'URL con il token: non va stampato
         print(f"Telegram non risponde ({type(exc).__name__}): controlla di aver copiato tutto il token.")
         return
-    chats = {u["message"]["chat"]["id"]: u["message"]["chat"].get("first_name", "") for u in updates if "message" in u}
+    chats = {}
+    for update in updates:
+        for key in ("message", "my_chat_member", "channel_post"):
+            chat = (update.get(key) or {}).get("chat")
+            if chat:
+                kind = "gruppo" if chat.get("type") in ("group", "supergroup") else chat.get("type", "")
+                chats[chat["id"]] = f"{kind}: {chat.get('title') or chat.get('first_name', '')}"
     if not chats:
-        print("Nessun messaggio trovato: apri il bot su Telegram, scrivigli /start e riprova.")
-    for chat_id, name in chats.items():
-        print(f"TELEGRAM_CHAT_ID={chat_id}   ({name})")
+        print("Nessun messaggio trovato: aggiungi il bot al gruppo, scrivi /start nel gruppo e riprova.")
+    for chat_id, label in chats.items():
+        print(f"TELEGRAM_CHAT_ID={chat_id}   ({label})")
 
 
 def main() -> None:

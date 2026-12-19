@@ -4,13 +4,10 @@ Prova con denaro fittizio (fase 7): segue i cinque punti della roadmap e dice pe
 ognuno se è in corso, superato o non superato.
 
 - 7.1 almeno TRIAL_DAYS giorni di prova dal giorno di inizio;
-- 7.2 fedeltà al piano e disciplina: ogni gruppo di ordini del portafoglio virtuale
-  (principale) va confermato nell'app entro CONFIRM_DAYS giorni, «l'avrei fatto» o «non
-  l'avrei fatto», come si farebbe con i soldi veri; ne servono almeno MIN_FIDELITY fatti in
-  tempo. Le operazioni del diario aperte durante la prova non devono avere errori gravi
-  (stop non rispettato, semaforo rosso) in più di MAX_SERIOUS_SHARE dei casi.
-  Dal 19/12/2026 sostituisce le 100 operazioni a breve: la fase 4 aveva mostrato che le
-  operazioni settimanali perdono per le commissioni, quindi non ha senso chiederne 100;
+- 7.2 le segnalazioni del bot misurate sul campo: almeno MIN_SCORED idee «da guardare»
+  con il risultato a un mese, e in media almeno quanto il loro confronto (ideas.py).
+  Dal 19/12/2026 sostituisce le 100 operazioni a breve (la fase 4 ha mostrato che le
+  operazioni settimanali perdono per le commissioni) e non richiede nessuna azione;
 - 7.3 ogni mese chiuso, il rendimento della prova confrontato con i mesi del backtest
   del portafoglio attuale: fuori dalla fascia del 90% dei mesi è un segnale da capire;
 - 7.4 calo massimo dall'inizio entro il limite del profilo;
@@ -23,27 +20,21 @@ Uso:
 
 from __future__ import annotations
 
-import csv
 import datetime
 import json
 
 import pandas as pd
 
 import backtest
+import ideas
 import journal
 import paper_portfolio
 from risk_rules import PROFILE
 
 TRIAL_FILE = journal.DATA_DIR / "trial" / "trial.json"
 MONTHLY_FILE = journal.DATA_DIR / "trial" / "backtest_monthly.csv"
-PLAN_FILE = journal.DATA_DIR / "journal" / "plan_orders.json"
 TRIAL_DAYS = 91
-CONFIRM_DAYS = 3
-MIN_FIDELITY = 0.9
-MIN_DUE_BATCHES = 2
-MAX_SERIOUS_SHARE = 0.10
-SERIOUS_MISTAKES = {"stop non rispettato", "aperta con semaforo rosso"}
-DONE, SKIPPED = "fatto", "non fatto"
+MIN_SCORED = 8
 BAND = (0.05, 0.95)
 IN_PROGRESS, PASSED, FAILED = "in corso", "superato", "non superato"
 
@@ -64,59 +55,6 @@ def start_date() -> str:
         info["start"] = datetime.date.today().isoformat()
         _save_trial_info(info)
     return info["start"]
-
-
-def fidelity_start() -> str:
-    """Da quando si contano le conferme degli ordini: il giorno in cui la misura è
-    entrata nell'app, perché prima non c'era modo di confermarli."""
-    info = _trial_info()
-    if "fidelity_start" not in info:
-        info["fidelity_start"] = datetime.date.today().isoformat()
-        _save_trial_info(info)
-    return info["fidelity_start"]
-
-
-def plan_batches(since: str) -> list[dict]:
-    """Gli ordini del portafoglio virtuale principale da since in poi, raggruppati per giorno."""
-    path = paper_portfolio.folder("principale") / "trades.csv"
-    if not path.exists():
-        return []
-    batches: dict[str, dict] = {}
-    with path.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            if row["date"] < since:
-                continue
-            batch = batches.setdefault(row["date"], {"id": row["date"], "date": row["date"], "reason": row["reason"],
-                                                     "orders": []})
-            batch["orders"].append({"ticker": row["ticker"], "side": row["side"], "amount": float(row["amount_eur"])})
-    return sorted(batches.values(), key=lambda b: b["date"])
-
-
-def confirmations() -> dict:
-    return json.loads(PLAN_FILE.read_text(encoding="utf-8")) if PLAN_FILE.exists() else {}
-
-
-def confirm(batch_id: str, answer: str, note: str = "") -> None:
-    """Registra se avresti eseguito gli ordini di quel giorno. La risposta è sempre libera."""
-    if answer not in (DONE, SKIPPED):
-        raise ValueError("risposta non valida")
-    data = confirmations()
-    data[batch_id] = {"answer": answer, "date": datetime.date.today().isoformat(), "note": note.strip()}
-    PLAN_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PLAN_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def pending_batches() -> list[dict]:
-    """Gruppi di ordini ancora da confermare, con i giorni rimasti."""
-    answered = confirmations()
-    today = datetime.date.today()
-    result = []
-    for batch in plan_batches(max(start_date(), fidelity_start())):
-        if batch["id"] in answered:
-            continue
-        elapsed = (today - datetime.date.fromisoformat(batch["date"])).days
-        result.append({**batch, "days_left": CONFIRM_DAYS - elapsed})
-    return result
 
 
 def _history(variant: str) -> pd.DataFrame:
@@ -146,64 +84,20 @@ def duration(start: str) -> dict:
     return {"days": days, "target": TRIAL_DAYS, "status": PASSED if days >= TRIAL_DAYS else IN_PROGRESS}
 
 
-def plan_fidelity(start: str) -> dict:
-    """Quota dei gruppi di ordini confermati come eseguiti entro CONFIRM_DAYS giorni, e
-    disciplina delle operazioni del diario aperte durante la prova."""
-    today = datetime.date.today()
-    answered = confirmations()
-    due, on_time, skipped, late = 0, 0, 0, 0
-    for batch in plan_batches(max(start, fidelity_start())):
-        batch_date = datetime.date.fromisoformat(batch["date"])
-        answer = answered.get(batch["id"])
-        if answer is None and (today - batch_date).days <= CONFIRM_DAYS:
-            continue  # c'è ancora tempo
-        due += 1
-        if answer is None:
-            late += 1
-        elif answer["answer"] == SKIPPED:
-            skipped += 1
-        elif (datetime.date.fromisoformat(answer["date"]) - batch_date).days <= CONFIRM_DAYS:
-            on_time += 1
-        else:
-            late += 1
-    trades = [t for t in journal.list_trades()
-              if t["status"] in ("aperta", "chiusa") and t.get("created", "")[:10] >= start]
-    serious = sum(1 for t in trades if SERIOUS_MISTAKES & set(journal.mistakes(t)))
-    return {
-        "due": due, "on_time": on_time, "skipped": skipped, "late": late,
-        "share": on_time / due if due else None, "target": MIN_FIDELITY,
-        "diary_trades": len(trades), "serious": serious,
-        "serious_share": serious / len(trades) if trades else None, "max_serious": MAX_SERIOUS_SHARE,
-        "status": IN_PROGRESS,
-    }
+def ideas_outcome() -> dict:
+    """Come sono andate le segnalazioni «da guardare» dopo un mese."""
+    card = ideas.scorecard()
+    month = card["horizons"].get("1 mese")
+    status = IN_PROGRESS
+    return {"ideas": card["ideas"], "scored": month["count"] if month else 0, "target": MIN_SCORED,
+            "avg_return": month["avg_return"] if month else None, "avg_excess": month["avg_excess"] if month else None,
+            "beat_share": month["beat_share"] if month else None, "status": status}
 
 
-def _fidelity_verdict(info: dict) -> str:
-    if info["due"] < MIN_DUE_BATCHES:
+def _ideas_verdict(info: dict) -> str:
+    if info["scored"] < MIN_SCORED:
         return IN_PROGRESS
-    disciplined = info["serious_share"] is None or info["serious_share"] <= MAX_SERIOUS_SHARE
-    return PASSED if info["share"] >= MIN_FIDELITY and disciplined else FAILED
-
-
-def monthly_comparison(start: str) -> dict:
-    """Mesi interi di prova contro la fascia del 90% dei mesi del backtest."""
-    history = _history("principale").loc[start:]
-    reference = _backtest_months()
-    low, high = reference.quantile(BAND[0]), reference.quantile(BAND[1])
-    month_ends = history["value_eur"].resample("ME").last()
-    first = pd.Timestamp(start)
-    months = []
-    previous = history["value_eur"].iloc[0] if len(history) else None
-    for end, value in month_ends.items():
-        complete = end.normalize() < pd.Timestamp(datetime.date.today()).normalize().replace(day=1)
-        if previous is not None and complete and end > first:
-            ret = value / previous - 1
-            months.append({"month": end.strftime("%Y-%m"), "return": ret, "inside": low <= ret <= high})
-        previous = value
-    outside = sum(not m["inside"] for m in months)
-    status = IN_PROGRESS if not months else (FAILED if outside > max(1, len(months) // 3) else PASSED)
-    return {"months": months, "low": float(low), "high": float(high), "median": float(reference.median()),
-            "status": status}
+    return PASSED if info["avg_excess"] >= 0 else FAILED
 
 
 def drawdown(start: str) -> dict:
@@ -251,14 +145,14 @@ def status() -> dict:
     start = start_date()
     points = {
         "7.1": ("Almeno 3 mesi di prova", duration(start)),
-        "7.2": ("Fedeltà al piano e disciplina", plan_fidelity(start)),
+        "7.2": ("Segnalazioni del bot misurate", ideas_outcome()),
         "7.3": ("Confronto mensile con il backtest", monthly_comparison(start)),
         "7.4": ("Calo massimo entro il limite", drawdown(start)),
         "7.5": ("Rendimento contro il confronto", sleeves(start)),
     }
     finished = points["7.1"][1]["status"] == PASSED
     if finished:
-        points["7.2"][1]["status"] = _fidelity_verdict(points["7.2"][1])
+        points["7.2"][1]["status"] = _ideas_verdict(points["7.2"][1])
         if points["7.4"][1]["status"] != FAILED:
             points["7.4"][1]["status"] = PASSED
         main = points["7.5"][1]["variants"].get("principale", {}).get("parts", {})
@@ -271,14 +165,12 @@ def summary_text() -> str:
     state = status()
     p = state["points"]
     lines = [f"Prova iniziata il {state['start']}, giorno {p['7.1'][1]['days']} di {TRIAL_DAYS}."]
-    fidelity = p["7.2"][1]
-    if fidelity["due"]:
-        lines.append(f"Ordini del piano confermati in tempo: {fidelity['on_time']} su {fidelity['due']} "
-                     f"(serve almeno il {MIN_FIDELITY:.0%}).")
+    outcome = p["7.2"][1]
+    if outcome["scored"]:
+        lines.append(f"Segnalazioni con un mese di storia: {outcome['scored']}, in media {outcome['avg_return']:+.1%}, "
+                     f"{outcome['avg_excess']:+.1%} rispetto al confronto.")
     else:
-        lines.append("Ordini del piano: nessun gruppo ancora da valutare.")
-    if fidelity["diary_trades"]:
-        lines.append(f"Operazioni del diario: {fidelity['diary_trades']}, con errori gravi {fidelity['serious']}.")
+        lines.append(f"Segnalazioni registrate: {outcome['ideas']}; i risultati arrivano un mese dopo la prima.")
     comparison = p["7.3"][1]
     for month in comparison["months"][-3:]:
         mark = "dentro" if month["inside"] else "FUORI"

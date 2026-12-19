@@ -41,7 +41,7 @@ Il suo profilo (risk_profile.json): {json.dumps(risk_rules.PROFILE, ensure_ascii
 Decisioni già prese e verificate con i backtest del progetto:
 - portafoglio 70% lungo termine (nucleo VWCE, EUNH, oro, con la parte azionaria ridotta dal regime di mercato), 20% medio (aziende in crescita o Nasdaq 100, in prova in parallelo), 10% breve (BTC solo sopra la media a 200 giorni);
 - nessun modello di machine learning ha battuto le regole semplici; il forex è escluso perché le regole semplici non guadagnano al netto dei costi dei CFD;
-- broker Trade Republic (1 € a ordine, piano di accumulo sugli ETF gratuito); tasse italiane in regime amministrato.
+- nessun broker preferito: costi prudenti di un broker economico (2 € a ordine, piano di accumulo 1 €); tasse italiane in regime amministrato.
 
 Regole:
 - Per prezzi, rischi, regime, operazioni e view delle banche usa sempre gli strumenti: non inventare numeri. Se un dato manca, dillo.

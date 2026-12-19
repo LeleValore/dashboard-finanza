@@ -37,10 +37,15 @@ case "${1:-}" in
       exit 1
     fi
     if [ "$(echo "$found" | wc -l | tr -d ' ')" -gt 1 ]; then
-      echo "Il bot ha ricevuto messaggi da più chat:" >&2
-      echo "$found" >&2
-      echo "Copia nel file .env la riga della tua chat e lancia ./telegram.sh prova" >&2
-      exit 1
+      groups=$(echo "$found" | grep "(gruppo" || true)
+      if [ "$(echo "$groups" | grep -c . || true)" -eq 1 ]; then
+        found="$groups"   # c'è un solo gruppo: gli avvisi vanno lì
+      else
+        echo "Il bot ha ricevuto messaggi da più chat:" >&2
+        echo "$found" >&2
+        echo "Copia nel file .env la riga della chat giusta e lancia ./telegram.sh prova" >&2
+        exit 1
+      fi
     fi
     chat_id=$(echo "$found" | sed -E 's/^TELEGRAM_CHAT_ID=([-0-9]+).*/\1/')
     if grep -q '^TELEGRAM_CHAT_ID=' .env; then
@@ -49,7 +54,7 @@ case "${1:-}" in
       echo "TELEGRAM_CHAT_ID=${chat_id}" >> .env
     fi
     export TELEGRAM_CHAT_ID="$chat_id"
-    echo "Chat trovata e salvata in .env."
+    echo "Chat trovata e salvata in .env: $(echo "$found" | sed -E "s/^[^(]*//")"
     result=$("$PYTHON" alerts.py --prova)
     if [ "$result" != "inviato" ]; then
       echo "Il messaggio di prova non è partito: controlla di aver copiato tutto il token." >&2

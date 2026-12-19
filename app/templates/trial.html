@@ -14,13 +14,12 @@
 
 <section class="card">
   {% set f = p["7.2"][1] %}
-  <h2>Durata, fedeltà al piano e disciplina</h2>
+  <h2>Durata e segnalazioni</h2>
   <div class="row"><span>Giorni di prova</span><strong>{{ p["7.1"][1].days }} di {{ trial_days }}</strong></div>
-  <div class="row"><span>Ordini del piano confermati in tempo</span><strong>{% if f.due %}{{ f.on_time }} su {{ f.due }} ({{ "%.0f"|format(f.share * 100) }}%){% else %}nessuno ancora{% endif %}</strong></div>
-  {% if f.skipped %}<div class="row"><span>Non li avresti fatti</span><strong>{{ f.skipped }}</strong></div>{% endif %}
-  {% if f.late %}<div class="row"><span>Confermati in ritardo o mai</span><strong>{{ f.late }}</strong></div>{% endif %}
-  <div class="row"><span>Operazioni del diario durante la prova</span><strong>{{ f.diary_trades }}{% if f.diary_trades %}, errori gravi {{ f.serious }}{% endif %}</strong></div>
-  <p class="muted">Serve almeno il {{ "%.0f"|format(f.target * 100) }}% degli ordini confermati entro 3 giorni, e al massimo il {{ "%.0f"|format(f.max_serious * 100) }}% di operazioni del diario con stop non rispettato o semaforo rosso. Le operazioni del diario sono facoltative: non serve farne un numero minimo.</p>
+  <div class="row"><span>Segnalazioni registrate</span><strong>{{ f.ideas }}</strong></div>
+  <div class="row"><span>Con un mese di storia</span><strong>{{ f.scored }} di almeno {{ f.target }}</strong></div>
+  {% if f.scored %}<div class="row"><span>Rendimento medio dopo un mese</span><strong>{{ "%+.1f"|format(f.avg_return * 100) }}% ({{ "%+.1f"|format(f.avg_excess * 100) }}% sul confronto)</strong></div>{% endif %}
+  <p class="muted">Ogni idea «da guardare» mandata su Telegram viene registrata con il prezzo del giorno e confrontata dopo un mese con il Nasdaq 100 (per BTC con la liquidità). Per superare il punto servono almeno {{ f.target }} idee e in media almeno il risultato del confronto.</p>
 </section>
 
 <section class="card">

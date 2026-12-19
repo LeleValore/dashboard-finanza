@@ -105,6 +105,46 @@ def _price_signals(ticker: str) -> dict:
     }
 
 
+FUNDAMENTAL_FIELDS = ("revenue_growth", "earnings_growth", "gross_margin", "debt_to_equity")
+FALLBACK_DAYS = 10
+
+
+def _last_known_fundamentals(today: datetime.date | None = None) -> dict[str, dict]:
+    """Per ogni azienda, gli ultimi bilanci validi degli ultimi FALLBACK_DAYS giorni
+    dall'archivio growth/: servono quando Yahoo non li restituisce (successo il
+    18/12/2026, quando una classifica senza bilanci avrebbe fatto vendere tutto)."""
+    today = today or datetime.date.today()
+    known: dict[str, dict] = {}
+    for path in sorted(GROWTH_DIR.glob("????-??-??.csv"), reverse=True):
+        try:
+            day = datetime.date.fromisoformat(path.stem)
+        except ValueError:
+            continue
+        if day >= today:
+            continue
+        if (today - day).days > FALLBACK_DAYS:
+            break
+        with path.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                if row["ticker"] not in known and row.get("revenue_growth") not in ("", None):
+                    known[row["ticker"]] = {field: row.get(field) or None for field in FUNDAMENTAL_FIELDS}
+    return known
+
+
+def fill_missing_fundamentals(rows: list[dict], known: dict[str, dict]) -> int:
+    """Completa i bilanci mancanti con gli ultimi validi; ritorna quante aziende ha completato."""
+    filled = 0
+    for row in rows:
+        row.setdefault("fundamentals_from_archive", False)
+        if row.get("revenue_growth") is None and row["ticker"] in known:
+            for field, value in known[row["ticker"]].items():
+                if row.get(field) is None and value is not None:
+                    row[field] = float(value)
+            row["fundamentals_from_archive"] = True
+            filled += 1
+    return filled
+
+
 def _mentioning_banks(search_name: str, documents: list[dict]) -> list[str]:
     pattern = re.compile(rf"\b{re.escape(search_name)}\b", flags=re.IGNORECASE)
     return sorted({doc["bank"] for doc in documents if pattern.search(doc.get("text", ""))})
@@ -142,6 +182,9 @@ def screen_companies(report_themes: list[dict], documents: list[dict]) -> list[d
     if not rows:
         return []
 
+    filled = fill_missing_fundamentals(rows, _last_known_fundamentals())
+    if filled:
+        print(f"⚠️  bilanci mancanti per {filled} aziende: uso gli ultimi validi dell'archivio")
     frame = pd.DataFrame(rows)
     factors = [c for c in ("revenue_growth", "earnings_growth", "gross_margin", "momentum_6m") if c in frame]
     frame["score"] = frame[factors].apply(pd.to_numeric, errors="coerce").rank(pct=True).mean(axis=1) * 100

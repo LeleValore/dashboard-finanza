@@ -40,6 +40,7 @@ import bank_views
 import events
 import forex
 import growth_screener
+import ideas
 import knowledge_base  # ingestion PDF dei Giganti per l'assistente locale
 import market_history
 import model_lab
@@ -939,6 +940,58 @@ REGIME_DISPLAY = {
 }
 
 
+IDEA_ICONS = {"da guardare": "👀", "uscita": "🚪"}
+
+
+def render_invest_section(regime_state: dict | None) -> str:
+    """«Dove investire»: la cifra scritta dall'utente divisa secondo il piano (calcolo nel
+    browser con le stesse regole di ideas.allocation), le idee recenti e la scorecard."""
+    regime_name = regime_state["regime"] if regime_state else None
+    picks = ideas.current_picks()
+    btc_above = ideas.above_trend(ideas.BTC)
+    params = {
+        "allocation": ideas.ALLOCATION, "regimeScale": ideas.REGIME_SCALE.get(regime_name or "risk-on", 1.0),
+        "core": [{"ticker": t, "name": n, "weight": w} for t, (n, w) in ideas.CORE.items()],
+        "coreEquity": ideas.CORE_EQUITY, "growth": [{"ticker": r["ticker"], "name": r["name"]} for r in picks],
+        "growthFallback": {"ticker": ideas.GROWTH_FALLBACK[0], "name": ideas.GROWTH_FALLBACK[1]},
+        "picks": ideas.GROWTH_PICKS, "btcAbove": bool(btc_above), "minOrder": ideas.MIN_ORDER,
+        "commission": ideas.COMMISSION,
+    }
+    data = json.dumps(params, ensure_ascii=False).replace("</", "<\\/")
+    recent = ideas.recent()
+    items = ""
+    for idea in recent[:12]:
+        plan = idea.get("plan")
+        detail = (f" · prezzo {plan['price']:.2f}, stop {plan['stop']:.2f}, obiettivo {plan['target']:.2f}" if plan else "")
+        items += (f"<li>{IDEA_ICONS.get(idea['action'], '')} {html.escape(idea['date'])} "
+                  f"<strong>{html.escape(str(idea['name']))}</strong> ({html.escape(idea['ticker'])}): "
+                  f"{html.escape(idea['action'])}{detail}</li>")
+    if not items:
+        items = "<li>Nessuna idea negli ultimi 45 giorni: le azioni si rivedono a inizio mese, BTC ogni settimana.</li>"
+    picks_text = ", ".join(f"{html.escape(str(r['name']))} ({html.escape(r['ticker'])})" for r in picks) or "nessuna"
+    btc_text = {True: "sopra la media a 200 giorni: il piano lo tiene", False: "sotto la media a 200 giorni: il piano resta fuori",
+                None: "dati non disponibili"}[btc_above]
+    card = ideas.scorecard()
+    return f"""
+    <section data-open>
+      <h2>💶 Dove investire</h2>
+      <p class="search-hint">Scrivi quanto vuoi investire: la cifra viene divisa secondo il piano 70/20/10 verificato nei backtest, con la parte azionaria ridotta dal regime di mercato. Con cifre piccole si usano meno strumenti, perché la commissione (circa {ideas.COMMISSION:.0f} € a ordine) peserebbe troppo. È un suggerimento da valutare: la scelta e gli ordini restano tuoi.</p>
+      <form id="invest-form" class="search-form" onsubmit="return false">
+        <input type="number" id="invest-amount" class="search-input" min="50" step="50" value="1000" inputmode="numeric" aria-label="Cifra da investire in euro">
+        <button type="submit" class="search-button">Dividi</button>
+      </form>
+      <div id="invest-result"></div>
+      <script type="application/json" id="invest-data">{data}</script>
+      <h3>Idee del momento</h3>
+      <ul class="bank-risks">
+        <li>Aziende scelte dal piano questo mese: {picks_text}.</li>
+        <li>Bitcoin: {btc_text}.</li>
+        {items}
+      </ul>
+      <p class="search-hint">{html.escape(ideas.scorecard_text(card))} Investi solo soldi che non ti servono per almeno 5 anni, dopo aver messo da parte un fondo per le emergenze.</p>
+    </section>"""
+
+
 def render_summary_section(regime_state: dict | None, paper_summary: dict | None, risk: dict | None,
                            macro: list[dict], earnings: list[dict], held: set[str]) -> str:
     """«In breve»: le quattro cose da guardare per prime, pensate per lo schermo del telefono."""
@@ -1267,6 +1320,7 @@ def render_html(
     paper_alternatives: list[dict],
     currencies: list[dict],
     summary_html: str = "",
+    invest_html: str = "",
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1325,6 +1379,7 @@ def render_html(
     </header>
 {status_html}
 {summary_html}
+{invest_html}
 {regime_html}
     <section>
       <h2>Indici di mercato</h2>
@@ -1641,6 +1696,8 @@ def render_html(
   section.collapsed {{ margin-bottom: 1.2rem; }}
   .views-table th:first-child {{ position: sticky; left: 0; background: var(--bg); z-index: 1; }}
   .status-panel .views-table th:first-child {{ background: var(--card-bg); }}
+  .invest-name {{ white-space: normal !important; position: static !important; }}
+  .invest-part {{ display: block; font-size: 0.74rem; font-weight: 500; color: var(--muted); }}
   .to-top {{
     position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 20;
     width: 2.75rem; height: 2.75rem; border-radius: 50%; border: none;
@@ -1775,6 +1832,59 @@ def render_html(
 <script>
 // Navigazione per il telefono: barra delle sezioni, sezioni richiudibili, torna su.
 // Va chiamata dopo che il report è visibile (anche dopo lo sblocco con password).
+// «Dove investire»: stesse regole di ideas.allocation, calcolate nel browser.
+function initInvest() {{
+  var dataEl = document.getElementById("invest-data");
+  var form = document.getElementById("invest-form");
+  if (!dataEl || !form) return;
+  var P = JSON.parse(dataEl.textContent);
+  function eur(v) {{ return v.toLocaleString("it-IT", {{ maximumFractionDigits: 0 }}) + " €"; }}
+  function esc(t) {{ var d = document.createElement("div"); d.textContent = t; return d.innerHTML; }}
+  function allocate(amount) {{
+    var lines = [], core = amount * P.allocation.lungo;
+    P.core.forEach(function (c) {{
+      lines.push({{ ticker: c.ticker, name: c.name, amount: core * c.weight * (c.ticker === P.coreEquity ? P.regimeScale : 1), part: "Lungo" }});
+    }});
+    var equityWeight = P.core.filter(function (c) {{ return c.ticker === P.coreEquity; }})[0].weight;
+    if (P.regimeScale < 1) lines.push({{ ticker: "CASH", name: "Liquidità (conto deposito o BOT): mercato teso", amount: core * equityWeight * (1 - P.regimeScale), part: "Lungo" }});
+    var growth = amount * P.allocation.medio, picks = P.growth.slice(0, P.picks);
+    if (picks.length && growth / picks.length >= P.minOrder) {{
+      picks.forEach(function (g) {{ lines.push({{ ticker: g.ticker, name: g.name, amount: growth / picks.length, part: "Medio" }}); }});
+    }} else {{
+      lines.push({{ ticker: P.growthFallback.ticker, name: P.growthFallback.name, amount: growth, part: "Medio" }});
+    }}
+    var crypto = amount * P.allocation.breve;
+    lines.push(P.btcAbove ? {{ ticker: "BTC-USD", name: "Bitcoin", amount: crypto, part: "Breve" }}
+                          : {{ ticker: "CASH_BTC", name: "Liquidità: Bitcoin sotto la media a 200 giorni", amount: crypto, part: "Breve" }});
+    var kept = [], moved = 0;
+    lines.forEach(function (l) {{
+      var cash = l.ticker.indexOf("CASH") === 0;
+      if (!cash && l.ticker !== P.coreEquity && l.amount < P.minOrder) moved += l.amount; else kept.push(l);
+    }});
+    if (moved) {{
+      var target = kept.filter(function (l) {{ return l.ticker === P.coreEquity; }})[0];
+      if (!target) {{ target = {{ ticker: P.coreEquity, name: P.core[0].name, amount: 0, part: "Lungo" }}; kept.push(target); }}
+      target.amount += moved;
+    }}
+    return kept.filter(function (l) {{ return l.amount > 0.5; }});
+  }}
+  function show() {{
+    var amount = parseFloat(document.getElementById("invest-amount").value);
+    var out = document.getElementById("invest-result");
+    if (!(amount > 0)) {{ out.innerHTML = '<p class="search-hint">Scrivi una cifra in euro.</p>'; return; }}
+    var lines = allocate(amount), orders = lines.filter(function (l) {{ return l.ticker.indexOf("CASH") !== 0; }}).length;
+    var rows = lines.map(function (l) {{
+      var code = l.ticker.indexOf("CASH") === 0 ? "" : " · " + esc(l.ticker);
+      return '<tr><th scope="row" class="invest-name">' + esc(l.name) + '<span class="invest-part">' + l.part + code + "</span></th><td>" + eur(l.amount) + "</td><td>" + (l.amount / amount * 100).toFixed(0) + "%</td></tr>";
+    }}).join("");
+    var note = amount < 1000 ? "Con cifre sotto i 1.000 € spesso conviene un piano di accumulo mensile sull'azionario globale e aggiungere il resto più avanti." : "";
+    out.innerHTML = '<div class="views-scroll"><table class="views-table"><thead><tr><th>Dove</th><th>Quanto</th><th>Peso</th></tr></thead><tbody>' + rows +
+      '</tbody></table></div><p class="search-hint">' + orders + " ordini, circa " + eur(orders * P.commission) + " di commissioni. " + note + "</p>";
+  }}
+  form.addEventListener("submit", function (e) {{ e.preventDefault(); show(); }});
+  show();
+}}
+
 window.initReport = function () {{
   var wrap = document.querySelector(".wrap");
   if (!wrap || wrap.dataset.ready) return;
@@ -1806,6 +1916,7 @@ window.initReport = function () {{
   }});
   var header = wrap.querySelector("header");
   if (header) header.after(nav);
+  initInvest();
   var top = document.createElement("button");
   top.className = "to-top";
   top.type = "button";
@@ -1946,6 +2057,13 @@ def main():
     upcoming_earnings, upcoming_macro = events.upcoming_earnings(), events.upcoming_macro()
     risk_html = render_risk_section(risk, stress, upcoming_earnings, upcoming_macro, held)
     summary_html = render_summary_section(regime_state, paper_summary, risk, upcoming_macro, upcoming_earnings, held)
+    invest_html = ""
+    try:
+        new_ideas = ideas.daily_ideas()
+        print(f"      idee nuove di oggi: {len(new_ideas)}")
+        invest_html = render_invest_section(regime_state)
+    except Exception as exc:
+        print(f"⚠️  idee e pagina «Dove investire» non calcolate ({type(exc).__name__}: {exc})")
 
     system_status = build_system_status(
         indices + commodities + digital_assets + currencies, total_news, (len(scraped_items), calendar_ok), high_priority, bank_reports,
@@ -1961,7 +2079,7 @@ def main():
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
         growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
-        currencies, summary_html,
+        currencies, summary_html, invest_html,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")

@@ -14,8 +14,10 @@ def senza_mercato(monkeypatch):
 
 
 def test_costo_andata_e_ritorno():
-    assert risk_rules.round_trip_cost("NVDA", 100) == pytest.approx(2.0)
-    assert risk_rules.round_trip_cost("BTC-USD", 100) == pytest.approx((1 + 100 * 0.0025) * 2)
+    costs = risk_rules.PROFILE["costs"]
+    assert risk_rules.round_trip_cost("NVDA", 100) == pytest.approx(costs["commission_eur"] * 2)
+    assert risk_rules.round_trip_cost("BTC-USD", 100) == pytest.approx(
+        (costs["commission_eur"] + 100 * costs["crypto_spread"]) * 2)
 
 
 def test_importo_massimo_limitato_dal_peso():

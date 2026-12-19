@@ -10,9 +10,11 @@ settimana, solo se sopra la media a 200 giorni (altrimenti quella quota resta li
 La parte azionaria del nucleo segue il regime di mercato (backtest.REGIME_SCALE): 100%
 in risk-on, 75% in neutrale, 50% in risk-off; la quota tolta resta liquida.
 
-Costi di Trade Republic (risk_profile.json): gli acquisti degli ETF passano dal piano di
-accumulo gratuito, ogni altro ordine costa 1 €, BTC 1 € più lo spread. Si approssima il
-piano di accumulo con un acquisto mensile dell'importo che serve.
+Costi prudenti di un broker economico qualsiasi (risk_profile.json): gli acquisti degli
+ETF passano da un piano di accumulo (savings_plan_eur), ogni altro ordine costa
+commission_eur, le crypto anche lo spread. Si approssima il piano di accumulo con un
+acquisto mensile dell'importo che serve. Fino al 19/12/2026 i costi erano quelli di
+Trade Republic (1 € a ordine, piano gratuito).
 
 Varianti (VARIANTS), ognuna con la sua cartella: "principale" ruota tra le aziende in
 crescita, "nasdaq" tiene al loro posto un ETF sul Nasdaq 100. La prova dirà quale tenere.

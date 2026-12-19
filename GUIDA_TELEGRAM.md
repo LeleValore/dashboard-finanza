@@ -1,64 +1,62 @@
-# Guida: collegare il bot Telegram del tutor
+# Guida: l'assistente all'investimento nel tuo gruppo Telegram
 
-Tempo: circa 5 minuti. Ti servono Telegram sul telefono e il Mac con questo progetto.
+Tempo: circa 10 minuti. Servono Telegram e il Mac con questo progetto.
 Il token del bot è una password: va solo nel file `.env` sul Mac, mai in chat,
 email o screenshot.
 
-## 1. Crea il bot (sul telefono, in Telegram)
+## 1. Crea il bot
 
-1. Cerca **@BotFather** (ha la spunta blu) e aprilo.
-2. Premi **Avvia** oppure scrivi `/start`.
-3. Scrivi `/newbot`.
-4. Ti chiede il **nome** che vedrai in chat: per esempio `Tutor Capital`.
-5. Ti chiede lo **username**: deve finire con `bot` ed essere unico, per esempio
-   `tutor_capital_tuonome_bot`. Se è già preso, prova un'altra variante.
-6. BotFather risponde con un messaggio che contiene il **token**, una riga del tipo
-   `1234567890:AAH...`. Tienilo per il passo 3.
+1. In Telegram cerca **@BotFather** (ha la spunta blu) e aprilo.
+2. Premi **Avvia** e scrivi `/newbot`.
+3. Scegli il **nome** che vedrai nel gruppo, per esempio `Assistente Capital`.
+4. Scegli lo **username**: deve finire con `bot`, per esempio `assistente_capital_tuonome_bot`.
+5. BotFather risponde con il **token**, una riga del tipo `1234567890:AAH...`. Tienilo per il passo 3.
 
-## 2. Scrivi al tuo bot
+## 2. Mettilo nel gruppo
 
-Nello stesso messaggio di BotFather c'è il link al bot (`t.me/...`). Aprilo e premi
-**Avvia**. Serve perché un bot non può scriverti finché non gli scrivi tu per primo.
+1. Apri il tuo gruppo, tocca il nome in alto, poi **Aggiungi membri**, cerca lo username
+   del bot e aggiungilo.
+2. Nel gruppo scrivi `/start@` seguito dallo username del bot, per esempio
+   `/start@assistente_capital_tuonome_bot`.
+
+Il bot deve solo scrivere nel gruppo: non serve farlo amministratore e non legge i
+vostri messaggi.
 
 ## 3. Metti il token nel file .env (sul Mac)
 
-1. Apri il Terminale nella cartella del progetto:
-   `cd ~/Desktop/dashboard-finanza`
-2. Apri il file `.env`:
-   `open -e .env`
-3. Trova la riga `TELEGRAM_BOT_TOKEN=` e incolla il token subito dopo l'uguale, senza
-   spazi né virgolette:
-   `TELEGRAM_BOT_TOKEN=1234567890:AAH...`
-4. Salva (⌘S) e chiudi.
+1. Apri il Terminale nella cartella del progetto: `cd ~/Desktop/dashboard-finanza`
+2. Apri il file: `open -e .env`
+3. Incolla il token dopo `TELEGRAM_BOT_TOKEN=`, senza spazi né virgolette. Salva (⌘S).
 
-Per passare il token dal telefono al Mac puoi usare Telegram Desktop o Telegram Web
-(web.telegram.org) e copiarlo da lì.
+Per passare il token dal telefono al Mac puoi usare web.telegram.org.
 
 ## 4. Collega tutto con un comando
 
-Nel Terminale:
-
     ./telegram.sh collega
 
-Il comando:
-- trova la tua chat e salva il suo numero in `.env`;
-- ti manda un messaggio di prova: «✅ Il tutor è collegato»;
-- carica token e numero della chat su GitHub come segreti, così gli avvisi arrivano
-  anche a Mac spento.
+Il comando trova il gruppo, ci manda «✅ Il tutor è collegato» e carica token e numero
+del gruppo su GitHub. Da lì i messaggi arrivano anche a Mac spento.
 
-Se dice «Nessun messaggio trovato», torna al passo 2 e premi Avvia nel bot.
-Se dice «Telegram non risponde», il token è incompleto: ricopialo nel passo 3.
+Se dice «Nessun messaggio trovato», ripeti il passo 2. Se dice «Telegram non risponde»,
+il token è incompleto: ricopialo nel passo 3.
 
-## Cosa riceverai
+## Cosa arriverà nel gruppo
 
-- **Ogni mattina**, dopo il report: regime di mercato, valore del portafoglio virtuale,
-  operazioni aperte, dati macro e conti trimestrali in arrivo, cambi di regime.
-- **Ogni ora nei giorni di borsa**: stop toccato, obiettivo raggiunto, prezzo vicino
-  allo stop delle operazioni aperte nel diario.
-- **Il primo del mese**: il riepilogo della prova con denaro fittizio.
-- **Se qualcosa si rompe**: dati vecchi o modelli fermi (controllo di salute).
+- **👀 Da guardare**: un'azienda entra tra le 5 scelte dal piano (a inizio mese) o
+  Bitcoin torna sopra la media a 200 giorni (controllo settimanale). Con il perché, un
+  piano (prezzo, stop, obiettivo) e quanto metterci con 2.000 € o con 20.000 € in tutto.
+- **🚪 Uscita**: un'idea precedente non rispetta più le regole del piano.
+- **🗓️ Piano del mese**: come dividere 500 €, 5.000 € o 50.000 €. Per qualsiasi
+  altra cifra c'è la sezione «Dove investire» del report.
+- **Ogni mattina**: un breve riepilogo, cambi di regime di mercato, dati macro e conti
+  trimestrali in arrivo.
+- **Il primo del mese**: come sono andate le segnalazioni passate.
+- **Se qualcosa si rompe**: dati vecchi o modelli fermi.
 
-Ogni avviso arriva una volta sola. Il tutor avvisa e basta: gli ordini li inserisci sempre tu.
+Ogni messaggio arriva una volta sola. L'assistente segnala e spiega: non tocca i tuoi
+soldi e non inserisce ordini. Le idee vengono da regole con un vantaggio piccolo nei
+test, non da previsioni sicure: ogni segnalazione viene registrata e misurata, così
+nel tempo si vede se aiuta davvero.
 
 ## Se il token finisce in mani sbagliate
 
