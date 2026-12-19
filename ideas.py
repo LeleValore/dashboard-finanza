@@ -12,6 +12,10 @@ progetto (fasi 2-4):
   le prime GROWTH_KEEP; le nuove arrivano come idee, quelle tolte come uscite;
 - BTC (breve termine): passa sopra o sotto la media a 200 giorni, controllato una
   volta a settimana come nel backtest;
+- aziende di qualità (da studiare, non verificate sul passato): una volta al mese le
+  migliori QUALITY_PICKS tra quelle con utili positivi e in crescita, sopra le stime per
+  4 trimestri di fila, sopra la media a 200 giorni e con valutazione bassa o media nel
+  loro settore (quality.py); vengono misurate come le altre;
 - piano del mese (lungo termine): come dividere una cifra tra ETF, azioni e BTC, con
   la parte azionaria ridotta dal regime di mercato; con cifre piccole si usano meno
   strumenti, perché le commissioni pesano.
@@ -38,6 +42,7 @@ import pandas as pd
 
 import journal
 import market_history
+import quality
 import risk_rules
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
@@ -56,6 +61,7 @@ EXAMPLE_CAPITALS = (2_000, 20_000)
 PLAN_AMOUNTS = (500, 5_000, 50_000)
 REGIME_SCALE = {"risk-on": 1.0, "neutrale": 0.75, "risk-off": 0.5}
 SCORE_DAYS = {"1 mese": 21, "3 mesi": 63}
+QUALITY_PICKS = {"bassa": 3, "media": 2}
 
 PROFILE = risk_rules.PROFILE
 ALLOCATION = PROFILE["allocation"]
@@ -121,6 +127,14 @@ def _log(idea: dict) -> None:
         if new_file:
             writer.writeheader()
         writer.writerow({k: idea.get(k) for k in LOG_FIELDS})
+
+
+def logged_tickers() -> set[str]:
+    """Titoli segnalati e loro confronti: servono i prezzi storici per misurare le idee."""
+    if not LOG_FILE.exists():
+        return set()
+    with LOG_FILE.open(newline="", encoding="utf-8") as handle:
+        return {t for row in csv.DictReader(handle) for t in (row["ticker"], row["benchmark"]) if t}
 
 
 def logged_ids() -> set[str]:
@@ -252,12 +266,35 @@ def btc_idea(state: dict, week: str) -> list[dict]:
              "currency": "USD", "benchmark": BTC}]
 
 
+def quality_benchmark(ticker: str) -> str:
+    if ticker.endswith(".MI"):
+        return "FTSEMIB.MI"
+    return "^STOXX50E" if "." in ticker else "SPY"
+
+
+def quality_ideas(rows: list[dict], state: dict, month: str) -> list[dict]:
+    """Una volta al mese: le aziende di qualità alta più forti a valutazione bassa e media."""
+    if state.get("quality_month") == month or not rows:
+        return []
+    found = []
+    for group, count in QUALITY_PICKS.items():
+        for row in [r for r in quality.candidates(rows, group) if r["quality_level"] == "alta"][:count]:
+            found.append({"kind": "qualità", "action": "da guardare", "ticker": row["ticker"], "name": row["name"],
+                          "sector": row["sector"], "valuation": group, "pe": row["pe"], "beats": row["beats"],
+                          "streak": row["streak"], "yoy_growth": row["yoy_growth"], "momentum": row["momentum_6m"],
+                          "currency": row.get("currency") or "", "benchmark": quality_benchmark(row["ticker"])})
+    state["quality_month"] = month
+    return found
+
+
 def daily_ideas(today: datetime.date | None = None, record: bool = True) -> list[dict]:
     """Le idee nuove di oggi, con piano e importi. Con record le registra nel log."""
     today = today or datetime.date.today()
     state = _load_state()
     today_rows, _ = _growth_snapshots()
-    ideas = stock_ideas(today_rows, state, today.strftime("%Y-%m")) + btc_idea(state, today.strftime("%G-W%V"))
+    month = today.strftime("%Y-%m")
+    ideas = (stock_ideas(today_rows, state, month) + btc_idea(state, today.strftime("%G-W%V"))
+             + quality_ideas(quality.latest(), state, month))
     known = logged_ids()
     result = []
     for idea in ideas:
@@ -266,8 +303,15 @@ def daily_ideas(today: datetime.date | None = None, record: bool = True) -> list
             continue
         idea["date"] = today.isoformat()
         horizon = "breve" if idea["kind"] == "btc" else "medio"
-        plan = _sizes(idea["ticker"], horizon) if idea["action"] == "da guardare" else None
-        price = plan["price"] if plan else (lambda c: float(c.iloc[-1]) if c is not None else None)(_close(idea["ticker"]))
+        plan = _sizes(idea["ticker"], horizon) if idea["action"] == "da guardare" and idea["kind"] != "qualità" else None
+        if plan:
+            price = plan["price"]
+        elif idea["kind"] == "qualità":
+            row = next((r for r in quality.latest() if r["ticker"] == idea["ticker"]), {})
+            price = row.get("price")
+        else:
+            close = _close(idea["ticker"])
+            price = float(close.iloc[-1]) if close is not None else None
         bench = _close(idea["benchmark"])
         idea.update(plan=plan, horizon=horizon, price=price,
                     benchmark_price=float(bench.iloc[-1]) if bench is not None else None)
@@ -390,6 +434,7 @@ def idea_text(idea: dict, regime_name: str | None) -> str:
         why = html.escape(idea.get("reason") or "è scesa sotto la media a 200 giorni")
         return (f"🚪 <b>Uscita</b>: {name} {why}.\n"
                 "Per il piano non è più tra le idee da tenere: se ce l'hai, valuta di vendere o di alzare lo stop.\n"
+                f'<a href="{quality.tradingview_url(idea["ticker"])}">Grafico su TradingView</a>\n'
                 "Non è una certezza: decidi tu.")
     if idea["kind"] == "btc":
         why = "è tornato sopra la media a 200 giorni: la regola del piano torna a tenerlo (10% della parte a breve)."
@@ -413,7 +458,25 @@ def idea_text(idea: dict, regime_name: str | None) -> str:
                          "meglio un ETF sul Nasdaq 100.")
     if regime_name in ("neutrale", "risk-off"):
         lines.append(f"Mercato {regime_name}: importi più piccoli del solito, per esempio la metà.")
+    lines.append(f'<a href="{quality.tradingview_url(idea["ticker"])}">Grafico su TradingView</a>')
     lines.append("Non è una certezza: è una regola con un vantaggio piccolo nei test. Decidi tu.")
+    return "\n".join(lines)
+
+
+def quality_text(found: list[dict]) -> str:
+    """Un solo messaggio con le aziende di qualità del mese."""
+    lines = ["🏢 <b>Aziende di qualità del mese</b>: utili positivi e in crescita, sopra le stime degli "
+             "analisti per 4 trimestri di fila, sopra la media a 200 giorni, non care rispetto al loro settore."]
+    for idea in found:
+        growth = "–" if idea.get("yoy_growth") is None else (
+            "oltre +100%" if idea["yoy_growth"] > 1 else f"{idea['yoy_growth']:+.0%}")
+        lines.append(
+            f"\n• <b>{html.escape(str(idea['name']))}</b> ({html.escape(idea['ticker'])}), {html.escape(str(idea['sector']))}: "
+            f"valutazione {idea['valuation']} (P/E {idea['pe']:.0f}), utile sull'anno {growth}, "
+            f"{idea['beats']} trimestri sopra le stime, {idea['momentum']:+.0%} in 6 mesi. "
+            f'<a href="{quality.tradingview_url(idea["ticker"])}">Grafico</a>')
+    lines.append("\nSono aziende da studiare, non segnali verificati: questo filtro non si può provare sul passato "
+                 "con dati gratuiti, quindi ogni idea viene misurata nei prossimi mesi. Decidi tu.")
     return "\n".join(lines)
 
 

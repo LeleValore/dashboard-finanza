@@ -100,3 +100,18 @@ def test_messaggio_con_valuta():
                      "sizes": {2000: 200.0, 20000: 2000.0}}}
     text = ideas.idea_text(idea, "risk-on")
     assert "prezzo 487.45 USD" in text and "obiettivo 551.82 USD" in text and "in euro" in text
+
+
+def test_idee_di_qualita_una_volta_al_mese(monkeypatch):
+    rows = [{"ticker": t, "name": t, "sector": "Energia", "valuation": v, "pe": 10.0, "beats": 4, "streak": 5,
+             "yoy_growth": 0.3, "momentum_6m": 0.1, "quality": True, "quality_level": lvl, "above_trend": True}
+            for t, v, lvl in [("A", "bassa", "alta"), ("B", "bassa", "buona"), ("C", "media", "alta"),
+                              ("D", "costosa", "alta"), ("E.MI", "bassa", "alta")]]
+    state = {}
+    found = ideas.quality_ideas(rows, state, "2026-12")
+    assert {i["ticker"] for i in found} == {"A", "E.MI", "C"}      # solo qualità alta, niente costose
+    assert {i["ticker"]: i["benchmark"] for i in found}["E.MI"] == "FTSEMIB.MI"
+    assert ideas.quality_ideas(rows, state, "2026-12") == []      # stesso mese: niente
+    text = ideas.quality_text(found)
+    assert "TradingView" not in text or "tradingview.com" in text
+    assert text.count("<b>") == 4 and "da studiare" in text

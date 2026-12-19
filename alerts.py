@@ -184,8 +184,13 @@ def idea_alerts() -> list[tuple[str, str]]:
         with history_file.open(newline="", encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
         regime_name = rows[-1]["regime"] if rows else None
-    for idea in ideas.load_day():
-        found.append((f"idea:{idea['id']}", ideas.idea_text(idea, regime_name)))
+    today_ideas = ideas.load_day()
+    for idea in today_ideas:
+        if idea["kind"] != "qualità":
+            found.append((f"idea:{idea['id']}", ideas.idea_text(idea, regime_name)))
+    quality_found = [i for i in today_ideas if i["kind"] == "qualità"]
+    if quality_found:
+        found.append((f"quality:{quality_found[0]['date']}", ideas.quality_text(quality_found)))
     month = datetime.date.today().strftime("%Y-%m")
     found.append((f"plan:{month}", ideas.monthly_plan_text(regime_name, ideas.current_picks(), ideas.above_trend(ideas.BTC))))
     return found

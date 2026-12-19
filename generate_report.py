@@ -46,6 +46,7 @@ import market_history
 import model_lab
 import paper_portfolio
 import portfolio_risk
+import quality
 import regime
 import risk_rules
 import trial
@@ -992,6 +993,55 @@ def render_invest_section(regime_state: dict | None) -> str:
     </section>"""
 
 
+QUALITY_LEVEL_TONES = {"alta": "positive", "buona": "neutral"}
+QUALITY_ROWS = 15
+QUALITY_GROUP_TITLES = {"bassa": "Valutazione bassa: costano meno della media del loro settore",
+                        "media": "Valutazione nella media del settore",
+                        "costosa": "Valutazione alta: il mercato le paga care"}
+
+
+def render_quality_section(rows: list[dict]) -> str:
+    """Aziende di qualità divise per valutazione nel loro settore, con filtro per settore."""
+    if not rows:
+        return ""
+    sectors = sorted({r["sector"] for r in rows if r["quality"] and r["above_trend"]})
+    options = "".join(f'<option value="{html.escape(x)}">{html.escape(x)}</option>' for x in sectors)
+    groups = ""
+    for group, title in QUALITY_GROUP_TITLES.items():
+        chosen = quality.candidates(rows, group)
+        body = ""
+        for r in chosen[:QUALITY_ROWS * 3]:
+            growth = "–" if r["yoy_growth"] is None else ("oltre +100%" if r["yoy_growth"] > 1 else f"{r['yoy_growth'] * 100:+.0f}%")
+            body += (f'<tr data-sector="{html.escape(r["sector"])}"><th scope="row" class="invest-name">'
+                     f'<a href="{html.escape(r["tradingview"])}" target="_blank" rel="noopener">{html.escape(r["name"])}</a>'
+                     f'<span class="invest-part">{html.escape(r["ticker"])} · {html.escape(r["sector"])}</span></th>'
+                     f'<td><span class="stance {QUALITY_LEVEL_TONES.get(r["quality_level"], "neutral")}">{r["quality_level"]}</span></td>'
+                     f'<td>{r["pe"]:.0f}</td><td>{growth}</td><td>{r["beats"]}/{r["streak"]}</td>'
+                     f'<td>{(r["momentum_6m"] or 0) * 100:+.0f}%</td></tr>')
+        if not body:
+            body = '<tr><td colspan="6">Nessuna azienda in questo gruppo oggi.</td></tr>'
+        groups += f"""
+      <h3>{html.escape(title)} ({len(chosen)})</h3>
+      <div class="views-scroll">
+        <table class="views-table quality-table">
+          <thead><tr><th>Azienda</th><th>Qualità</th><th>P/E</th><th>Utile sull'anno</th><th>Sopra stime / in utile</th><th>6 mesi</th></tr></thead>
+          <tbody>{body}</tbody>
+        </table>
+      </div>"""
+    levels = {level: sum(r["quality_level"] == level for r in rows) for level in ("alta", "buona")}
+    return f"""
+    <section>
+      <h2>🏢 Aziende di qualità</h2>
+      <p class="search-hint">{len(rows)} aziende di tutti i settori (S&amp;P 500, Euro Stoxx 50, FTSE MIB). Qualità <strong>alta</strong> ({levels['alta']}): utile positivo negli ultimi {quality.QUALITY_STREAK}+ trimestri di fila, in crescita sull'anno e sopra le stime degli analisti per {quality.QUALITY_STREAK} trimestri di fila; <strong>buona</strong> ({levels['buona']}): utile positivo e in crescita. Qui solo quelle sopra la media a 200 giorni, divise per valutazione: il rapporto prezzo/utili (P/E) confrontato con le aziende dello stesso settore. Tocca il nome per il grafico su TradingView. Sono aziende da studiare: il filtro non si può verificare sul passato con dati gratuiti.</p>
+      <form class="search-form" onsubmit="return false">
+        <select id="quality-sector" class="search-input" aria-label="Settore">
+          <option value="">Tutti i settori</option>{options}
+        </select>
+      </form>
+      {groups}
+    </section>"""
+
+
 def render_summary_section(regime_state: dict | None, paper_summary: dict | None, risk: dict | None,
                            macro: list[dict], earnings: list[dict], held: set[str]) -> str:
     """«In breve»: le quattro cose da guardare per prime, pensate per lo schermo del telefono."""
@@ -1321,6 +1371,7 @@ def render_html(
     currencies: list[dict],
     summary_html: str = "",
     invest_html: str = "",
+    quality_html: str = "",
 ) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     indices_html = "\n".join(render_index_card(i) for i in indices)
@@ -1408,6 +1459,7 @@ def render_html(
 {paper_html}
 {risk_html}
 {volatility_html}
+{quality_html}
 {growth_html}
 {views_html}
 {bank_html}
@@ -1917,6 +1969,12 @@ window.initReport = function () {{
   var header = wrap.querySelector("header");
   if (header) header.after(nav);
   initInvest();
+  var sector = document.getElementById("quality-sector");
+  if (sector) sector.addEventListener("change", function () {{
+    document.querySelectorAll(".quality-table tbody tr[data-sector]").forEach(function (tr, i) {{
+      tr.hidden = sector.value !== "" && tr.dataset.sector !== sector.value;
+    }});
+  }});
   var top = document.createElement("button");
   top.className = "to-top";
   top.type = "button";
@@ -2007,6 +2065,8 @@ def main():
     tracked = {**INDICES, **COMMODITIES, **DIGITAL_ASSETS, **RISK_INDICATORS, **PORTFOLIO_INSTRUMENTS,
                **forex.PAIRS, **growth_screener.tracked_companies()}
     # lo stesso ticker sotto due nomi (EUR/USD) verrebbe scaricato e scritto due volte in parallelo
+    # i titoli segnalati dall'assistente servono per misurare com'è andata ogni idea
+    tracked.update({f"idea {t}": t for t in ideas.logged_tickers()})
     tracked = {name: ticker for ticker, name in {t: n for n, t in tracked.items()}.items()}
     saved_tickers = market_history.update_price_history(tracked)
     print(f"      {saved_tickers}/{len(tracked)} ticker aggiornati")
@@ -2057,11 +2117,21 @@ def main():
     upcoming_earnings, upcoming_macro = events.upcoming_earnings(), events.upcoming_macro()
     risk_html = render_risk_section(risk, stress, upcoming_earnings, upcoming_macro, held)
     summary_html = render_summary_section(regime_state, paper_summary, risk, upcoming_macro, upcoming_earnings, held)
-    invest_html = ""
+    # per ultime le ~600 aziende di qualità: se Yahoo rallenta per le troppe richieste, il
+    # resto del report ha già tutti i suoi dati
+    quality_rows = []
+    try:
+        quality_rows = quality.update()
+        levels = {level: sum(r["quality_level"] == level for r in quality_rows) for level in ("alta", "buona")}
+        print(f"      aziende di qualità: {levels['alta']} alta, {levels['buona']} buona su {len(quality_rows)}")
+    except Exception as exc:
+        print(f"⚠️  aziende di qualità non aggiornate ({type(exc).__name__}: {exc})")
+    invest_html = quality_html = ""
     try:
         new_ideas = ideas.daily_ideas()
         print(f"      idee nuove di oggi: {len(new_ideas)}")
         invest_html = render_invest_section(regime_state)
+        quality_html = render_quality_section(quality_rows or quality.latest())
     except Exception as exc:
         print(f"⚠️  idee e pagina «Dove investire» non calcolate ({type(exc).__name__}: {exc})")
 
@@ -2079,7 +2149,7 @@ def main():
     html_output = render_html(
         indices, commodities, digital_assets, news, high_priority, bank_reports, search_index, consensus,
         growth_rows, paper_summary, system_status, volatility_rows, regime_state, risk_html, paper_alternatives,
-        currencies, summary_html, invest_html,
+        currencies, summary_html, invest_html, quality_html,
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html_output, encoding="utf-8")
